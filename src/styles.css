@@ -1,0 +1,1881 @@
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  line-height: 1.5;
+  color: #f0e6d8;
+  background: #1a120c;
+  --tavern-wood: #2c2419;
+  --tavern-wood-light: #3d3226;
+  --tavern-amber: #c9a227;
+  --tavern-cream: #f4e8d4;
+  --tavern-muted: #a89880;
+  --tavern-panel: rgba(44, 36, 25, 0.92);
+  --tavern-border: #5c4a36;
+  --guide-accent: var(--tavern-amber);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: #2c2419;
+  color: #f4f2ee;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  background: #4a4034;
+  border-radius: 4px;
+}
+
+.nav {
+  display: flex;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem;
+  background: #e8e4dc;
+  border-bottom: 1px solid #ccc6ba;
+}
+
+.nav a {
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.nav a.active {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.main,
+.tavern-main {
+  flex: 1;
+  padding: 1.25rem;
+  background-color: #14100c;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% 0%, var(--scene-glow, rgba(201, 162, 39, 0.08)), transparent),
+    linear-gradient(180deg, #1f1610 0%, #14100c 100%);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.tavern-layout .main {
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.card,
+.tavern-panel {
+  background: var(--tavern-panel);
+  border: 1px solid var(--tavern-border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  color: var(--tavern-cream);
+}
+
+button {
+  cursor: pointer;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--tavern-amber);
+  background: linear-gradient(180deg, #a88420 0%, #7a6018 100%);
+  color: #1a120c;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--tavern-cream);
+  border-color: var(--tavern-border);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--tavern-border);
+  border-radius: 4px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  background: #1a120c;
+  color: var(--tavern-cream);
+}
+
+.field {
+  margin-bottom: 0.75rem;
+}
+
+.field label {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.25rem;
+}
+
+.field.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.muted {
+  color: var(--tavern-muted);
+  font-size: 0.85rem;
+}
+
+.tavern-header {
+  justify-content: space-between;
+  background: linear-gradient(90deg, #1a120c 0%, var(--tavern-wood) 50%, #1a120c 100%);
+  border-bottom: 2px solid var(--tavern-amber);
+}
+
+.header-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.header-lantern {
+  font-size: 1.25rem;
+}
+
+.header-sub {
+  font-size: 0.75rem;
+  opacity: 0.65;
+  font-weight: 400;
+}
+
+.tavern-nav {
+  background: var(--tavern-wood-light);
+  border-bottom-color: var(--tavern-border);
+}
+
+.tavern-nav a {
+  color: var(--tavern-cream);
+}
+
+.tavern-nav a.active {
+  color: var(--tavern-amber);
+}
+
+.tavern-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.75rem 1.25rem 1rem;
+  font-size: 0.75rem;
+  border-top: 1px solid var(--tavern-border);
+  background: #14100c;
+}
+
+.tavern-eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tavern-amber);
+  margin: 0 0 0.35rem;
+}
+
+.tavern-hero {
+  margin-bottom: 1.5rem;
+}
+
+.tavern-hero h2 {
+  margin: 0 0 0.5rem;
+  color: var(--tavern-cream);
+}
+
+.back-link {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--tavern-muted);
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--tavern-amber);
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.guide-card {
+  text-decoration: none;
+  color: inherit;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: var(--tavern-panel);
+  transition:
+    border-color 0.2s,
+    transform 0.15s,
+    box-shadow 0.2s;
+}
+
+.guide-card:hover {
+  border-color: var(--guide-accent);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.guide-card-frame {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: #0d0a08;
+  border-bottom: 2px solid var(--guide-accent);
+}
+
+.guide-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.guide-card-body {
+  padding: 0.75rem;
+}
+
+.guide-card-body h3 {
+  margin: 0.35rem 0 0.15rem;
+  font-size: 1.05rem;
+  color: var(--tavern-cream);
+}
+
+.guide-title {
+  font-size: 0.8rem;
+  margin: 0;
+  color: var(--tavern-muted);
+}
+
+.guide-style-tag {
+  display: inline-block;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--guide-accent) 25%, transparent);
+  color: var(--guide-accent);
+  border: 1px solid color-mix(in srgb, var(--guide-accent) 50%, transparent);
+}
+
+.guide-hint {
+  margin: 0.35rem 0 0;
+  line-height: 1.35;
+}
+
+.guide-section {
+  margin-bottom: 1.5rem;
+}
+
+.guide-section-title {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--tavern-amber);
+  font-weight: 600;
+}
+
+.guide-grid-featured {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 280px));
+}
+
+.guide-card-universal {
+  border-color: color-mix(in srgb, var(--guide-accent) 55%, var(--tavern-amber));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--guide-accent) 20%, transparent);
+}
+
+.guide-universal-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  padding: 0.12rem 0.4rem;
+  margin-bottom: 0.25rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tavern-amber) 30%, transparent);
+  color: var(--tavern-amber);
+  border: 1px solid var(--tavern-amber);
+}
+
+.intake-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.intake-aside {
+  position: sticky;
+  top: 1rem;
+  text-align: center;
+  border-color: color-mix(in srgb, var(--guide-accent) 40%, var(--tavern-border));
+}
+
+.intake-portrait {
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+}
+
+.aside-hint {
+  font-size: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.intake-intro .opening-line {
+  white-space: pre-wrap;
+  font-style: italic;
+  color: var(--tavern-cream);
+  border-left: 3px solid var(--guide-accent, var(--tavern-amber));
+  padding-left: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.error {
+  color: #a32a2a;
+  font-size: 0.85rem;
+}
+
+.badge-ok {
+  color: #2d6a4f;
+  font-size: 0.75rem;
+}
+
+.badge-warn {
+  color: #bc6c25;
+  font-size: 0.75rem;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.create-cta button {
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.65rem 1rem;
+  font-size: 1rem;
+}
+
+.intake-page,
+.guide-select-page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.intake-header h2 {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.intake-chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 480px;
+}
+
+.intake-chat .chat-messages {
+  flex: 1;
+  min-height: 280px;
+  background: rgba(13, 10, 8, 0.6);
+  border-color: var(--tavern-border);
+}
+
+.msg-guide pre {
+  color: #e8dcc8;
+}
+
+.msg-user pre {
+  color: var(--tavern-cream);
+}
+
+.msg-guide strong {
+  color: var(--guide-accent, var(--tavern-amber));
+}
+
+.intake-confirm {
+  border-top: 1px solid #e8e4dc;
+  padding-top: 1rem;
+  margin-top: 0.5rem;
+}
+
+.intake-confirm h3 {
+  margin: 0 0 0.5rem;
+}
+
+.meta-dl {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+  margin: 0.75rem 0;
+}
+
+.meta-dl dt {
+  color: var(--tavern-muted);
+}
+
+.author-note {
+  font-size: 0.9rem;
+  color: #4a4034;
+  font-style: italic;
+  border-left: 3px solid #ccc6ba;
+  padding-left: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.intake-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.intake-swap-btn {
+  border-color: color-mix(in srgb, var(--tavern-amber) 45%, var(--tavern-border));
+}
+
+.intake-swap-hint {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--tavern-muted);
+}
+
+/* —— 思考中（Cursor 式流动高光） —— */
+.thinking-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.thinking-indicator-shine {
+  display: inline-block;
+  background: linear-gradient(
+    105deg,
+    var(--tavern-muted) 0%,
+    var(--tavern-muted) 38%,
+    color-mix(in srgb, var(--tavern-cream) 92%, var(--tavern-amber)) 50%,
+    var(--tavern-muted) 62%,
+    var(--tavern-muted) 100%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: thinking-shimmer 1.85s ease-in-out infinite;
+}
+
+@keyframes thinking-shimmer {
+  0% {
+    background-position: 120% 50%;
+  }
+  100% {
+    background-position: -20% 50%;
+  }
+}
+
+.thinking-indicator-dots {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.12rem;
+  height: 1em;
+  margin-left: 0.1rem;
+  padding-bottom: 0.15em;
+}
+
+.thinking-dot {
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 50%;
+  background: var(--tavern-muted);
+  animation: thinking-dot-pulse 1.2s ease-in-out infinite;
+}
+
+.thinking-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.thinking-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes thinking-dot-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+    background: color-mix(in srgb, var(--tavern-amber) 70%, var(--tavern-muted));
+  }
+}
+
+.msg-guide-retry {
+  border-color: color-mix(in srgb, #c47a4a 40%, var(--tavern-border));
+  background: color-mix(in srgb, #c47a4a 10%, rgba(13, 10, 8, 0.6));
+}
+
+.guide-retry-line {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--tavern-cream);
+}
+
+.guide-retry-link {
+  display: inline;
+  margin: 0;
+  padding: 0 0.1rem;
+  border: none;
+  background: none;
+  color: var(--tavern-amber);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.guide-retry-link:hover:not(:disabled) {
+  color: var(--tavern-cream);
+}
+
+.guide-retry-link:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.current-q {
+  margin-bottom: 0.35rem;
+  font-weight: 500;
+  color: #4a4034;
+}
+
+.novel-list {
+  list-style: none;
+  padding: 0;
+}
+
+.novel-list a {
+  color: var(--tavern-amber);
+  font-weight: 500;
+}
+
+.novel-list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.novel-list-row .novel-list-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.novel-delete-btn {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.65rem;
+}
+
+.intake-book-label {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--tavern-muted);
+}
+
+.intake-book-label strong {
+  color: var(--tavern-cream);
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.save-hint {
+  font-size: 0.82rem;
+  margin-top: 0.5rem;
+  color: var(--tavern-amber);
+}
+
+.novel-top {
+  margin-bottom: 1rem;
+}
+
+.novel-top-row {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  margin-top: 0.75rem;
+}
+
+.novel-guide-mini {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.5rem;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--guide-accent) 35%, var(--tavern-border));
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.novel-guide-thumb {
+  width: 72px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.novel-guide-name {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: var(--tavern-cream);
+}
+
+.novel-top-main h2 {
+  margin: 0 0 0.35rem;
+}
+
+.pitch-excerpt {
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--tavern-muted);
+  margin: 0.5rem 0;
+  line-height: 1.45;
+}
+
+.phase-pipeline {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tavern-border);
+}
+
+.phase-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.phase-step {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--tavern-muted);
+}
+
+.phase-step-done .phase-dot {
+  background: var(--tavern-amber);
+}
+
+.phase-step-current {
+  color: var(--tavern-cream);
+  font-weight: 600;
+}
+
+.phase-step-current .phase-dot {
+  background: var(--tavern-amber);
+  box-shadow: 0 0 8px var(--tavern-amber);
+}
+
+.phase-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tavern-border);
+}
+
+.phase-detail .phase-current {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+}
+
+.phase-hint {
+  margin: 0 0 0.5rem;
+}
+
+.novel-list-rich {
+  list-style: none;
+  padding: 0;
+}
+
+.novel-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  text-decoration: none;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--tavern-border);
+}
+
+.novel-list-item:hover .novel-list-title {
+  color: var(--tavern-amber);
+}
+
+.novel-list-title {
+  color: var(--tavern-cream);
+  font-weight: 600;
+}
+
+.novel-list-meta {
+  font-size: 0.8rem;
+}
+
+.chat-phase-hint {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--tavern-border);
+}
+
+.role-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.role-quick-picks button {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.continuity-badge {
+  font-size: 0.8rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--tavern-border);
+}
+
+.continuity-pass {
+  background: rgba(45, 106, 79, 0.25);
+  border-color: #2d6a4f;
+}
+
+.continuity-fail {
+  background: rgba(163, 42, 42, 0.2);
+  border-color: #a32a2a;
+}
+
+.continuity-badge p {
+  margin: 0.35rem 0 0;
+}
+
+.novel-workspace .novel-header {
+  margin-bottom: 1rem;
+}
+
+.novel-workspace .back {
+  font-size: 0.85rem;
+  color: #6b6358;
+}
+
+.novel-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.workspace-main {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1rem;
+  min-height: 480px;
+}
+
+.workspace-main:has(.preview-pane) {
+  grid-template-columns: 220px 1fr 280px;
+}
+
+.sidebar h3,
+.preview-pane h3 {
+  margin-top: 0;
+  font-size: 0.95rem;
+}
+
+.chapter-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.chapter {
+  width: 100%;
+  text-align: left;
+  background: #f9f7f3;
+  color: #2c2419;
+  border: 1px solid #e0dbd2;
+  margin-bottom: 0.35rem;
+  padding: 0.4rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.chapter.active {
+  border-color: #2c2419;
+  background: #ebe6dc;
+}
+
+.ch-id {
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.ch-status {
+  font-size: 0.7rem;
+  color: #6b6358;
+}
+
+.ch-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.ch-todo-badge {
+  font-size: 0.65rem;
+  line-height: 1;
+  padding: 0.18rem 0.35rem;
+  border-radius: 999px;
+  background: #b06a2d;
+  color: #fff7ea;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  letter-spacing: 0.02em;
+}
+
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 420px;
+}
+
+.chat-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.chat-messages {
+  flex: 1;
+  height: 22rem;
+  min-height: 22rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #e8e4dc;
+  border-radius: 6px;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  background: #faf9f7;
+}
+
+.msg {
+  margin-bottom: 0.75rem;
+}
+
+.msg pre {
+  white-space: pre-wrap;
+  margin: 0.25rem 0 0;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.chat-input {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chat-input textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.workflow-chat-input-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.chat-scroll-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.15rem 0 0.5rem;
+}
+
+.preview {
+  font-size: 0.8rem;
+  height: 18rem;
+  min-height: 18rem;
+  max-height: 18rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  white-space: pre-wrap;
+}
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 720px;
+}
+
+.api-key-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.api-key-item {
+  border: 1px solid var(--tavern-border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.api-key-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.api-key-label {
+  display: block;
+  color: var(--tavern-cream);
+}
+
+.api-key-kind {
+  display: block;
+  font-size: 0.75rem;
+  margin-top: 0.2rem;
+  word-break: break-all;
+}
+
+.api-key-item-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.api-key-add-btn {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.api-key-add-form {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px dashed var(--tavern-amber);
+  border-radius: 8px;
+  background: rgba(201, 162, 39, 0.06);
+}
+
+.api-key-add-form h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+}
+
+.api-key-add-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.profile-block {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--tavern-border);
+}
+
+.profile-block .field.row {
+  flex-wrap: wrap;
+}
+
+.profile-block input,
+.profile-block select {
+  min-width: 140px;
+}
+
+.profile-model-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profile-model-label {
+  flex: 0 0 100%;
+  font-weight: 600;
+  color: var(--tavern-cream);
+  margin-bottom: 0.15rem;
+}
+
+@media (min-width: 640px) {
+  .profile-model-label {
+    flex: 0 0 9rem;
+    margin-bottom: 0;
+  }
+}
+
+.profile-provider-select {
+  flex: 0 1 7rem;
+  min-width: 6rem;
+}
+
+.profile-model-select {
+  flex: 1 1 12rem;
+  min-width: 10rem;
+}
+
+.profile-test-btn {
+  flex-shrink: 0;
+}
+
+.api-key-model-count {
+  display: block;
+  font-size: 0.78rem;
+  margin-top: 0.2rem;
+}
+
+.provider-preset-select {
+  max-width: 100%;
+}
+
+.test-result {
+  margin-top: 0.5rem;
+  word-break: break-word;
+}
+
+/* —— Toast —— */
+.toast-viewport {
+  position: fixed;
+  top: 4.5rem;
+  right: 1rem;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-width: min(420px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--tavern-border);
+  background: var(--tavern-panel);
+  color: var(--tavern-cream);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  animation: toast-in 0.28s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.toast-prominent {
+  padding: 1rem 1.15rem;
+  border-width: 2px;
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+
+.toast-success {
+  border-color: color-mix(in srgb, #6fa86f 55%, var(--tavern-border));
+  background: color-mix(in srgb, #6fa86f 18%, var(--tavern-panel));
+}
+
+.toast-success.toast-prominent {
+  border-color: #8bc48b;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    0 0 24px color-mix(in srgb, #6fa86f 35%, transparent);
+}
+
+.toast-error {
+  border-color: color-mix(in srgb, #c45 55%, var(--tavern-border));
+  background: color-mix(in srgb, #a33 15%, var(--tavern-panel));
+}
+
+.toast-info {
+  border-color: color-mix(in srgb, var(--tavern-amber) 45%, var(--tavern-border));
+  background: color-mix(in srgb, var(--tavern-amber) 12%, var(--tavern-panel));
+}
+
+.toast-icon {
+  flex-shrink: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.toast-success .toast-icon {
+  background: color-mix(in srgb, #6fa86f 40%, transparent);
+  color: #e8ffe8;
+}
+
+.toast-error .toast-icon {
+  background: color-mix(in srgb, #c44 40%, transparent);
+  color: #ffe8e8;
+}
+
+.toast-info .toast-icon {
+  background: color-mix(in srgb, var(--tavern-amber) 35%, transparent);
+  color: var(--tavern-cream);
+}
+
+.toast-message {
+  margin: 0;
+  flex: 1;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.toast-close {
+  flex-shrink: 0;
+  padding: 0 0.35rem;
+  border: none;
+  background: transparent;
+  color: var(--tavern-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  font-weight: 400;
+}
+
+.toast-close:hover {
+  color: var(--tavern-cream);
+}
+
+.test-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.test-modal {
+  width: min(420px, 100%);
+  max-height: min(90vh, 520px);
+  overflow-y: auto;
+}
+
+.test-modal h3 {
+  margin: 0 0 0.35rem;
+  color: var(--tavern-cream);
+}
+
+.test-modal-subtitle {
+  margin: 0 0 1rem;
+  font-size: 0.88rem;
+}
+
+.test-modal-steps {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.test-modal-step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+  color: var(--tavern-muted);
+}
+
+.test-modal-step-active {
+  color: var(--tavern-cream);
+  font-weight: 600;
+}
+
+.test-modal-step-done {
+  color: var(--tavern-amber);
+}
+
+.test-modal-step-error {
+  color: #e88;
+}
+
+.test-modal-step-icon {
+  width: 1.25rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.test-modal-result {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  word-break: break-word;
+}
+
+.test-modal-hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.test-modal-countdown {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  color: var(--tavern-cream);
+  text-align: center;
+}
+
+.test-modal-countdown-num {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tavern-amber);
+  min-width: 1.5ch;
+  display: inline-block;
+}
+
+.test-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+.key-list {
+  list-style: none;
+  padding: 0;
+}
+
+.key-list li {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.provider-block {
+  border-top: 1px solid #eee;
+  padding-top: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.intake-progress {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--tavern-muted);
+}
+
+.intake-cheers-btn {
+  font-weight: 700;
+}
+
+.tavern-action-cheers.intake-cheers-btn {
+  background: linear-gradient(180deg, #c9a227 0%, #8a6818 100%);
+  color: #1a120c;
+  border-color: #e0c878;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.tavern-action-cheers.intake-cheers-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #dbb43a 0%, #9a7420 100%);
+}
+
+.tavern-action-cheers.intake-cheers-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.workflow-stage-body {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.workflow-stage-body.no-artifact {
+  grid-template-columns: 1fr;
+}
+
+.workflow-stage-body > * {
+  min-width: 0;
+}
+
+.workflow-artifact {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 70vh;
+  overflow: hidden;
+}
+
+.artifact-markdown {
+  flex: 1;
+  height: 22rem;
+  min-height: 22rem;
+  max-height: 22rem;
+  font-size: 0.82rem;
+  color: var(--tavern-cream);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.artifact-markdown::-webkit-scrollbar {
+  display: none;
+}
+
+.artifact-markdown h1,
+.artifact-markdown h2,
+.artifact-markdown h3,
+.artifact-markdown h4 {
+  margin: 0.2rem 0 0.6rem;
+}
+
+.artifact-markdown p,
+.artifact-markdown li {
+  line-height: 1.55;
+}
+
+.artifact-markdown ul,
+.artifact-markdown ol {
+  padding-left: 1.2rem;
+}
+
+.artifact-markdown blockquote {
+  margin: 0.6rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--scene-accent, var(--tavern-amber));
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.artifact-markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--tavern-cream);
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+}
+
+.artifact-markdown pre {
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, var(--tavern-border) 80%, #000);
+  border-radius: 8px;
+  padding: 0.6rem;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--tavern-cream);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.artifact-markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.workflow-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  width: 100%;
+}
+
+.option-chip {
+  width: 100%;
+  display: block;
+  text-align: left;
+  white-space: pre-wrap;
+  line-height: 1.4;
+  padding: 0.65rem 0.85rem;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--tavern-border);
+  color: var(--tavern-cream);
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.option-chip:hover:not(:disabled) {
+  border-color: var(--tavern-amber);
+}
+
+.workflow-chat .chat-messages {
+  background: rgba(13, 10, 8, 0.65);
+  border-color: var(--tavern-border);
+}
+
+.workflow-chat .msg pre {
+  color: var(--tavern-cream);
+}
+
+.workflow-custom input {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+.workflow-confirmed-title {
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid var(--scene-accent, var(--tavern-amber));
+  background: rgba(201, 162, 39, 0.08);
+}
+
+.confirmed-pitch-preview {
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0 0 0.75rem;
+  padding: 0.65rem 0.85rem;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  height: 12rem;
+  min-height: 12rem;
+  max-height: 12rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.workflow-actions {
+  margin: 0.5rem 0;
+}
+
+.drafting-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+  min-height: 520px;
+}
+
+.drafting-files {
+  max-height: 75vh;
+  overflow: auto;
+}
+
+.drafting-chat .task-log {
+  height: 22rem;
+  min-height: 22rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: rgba(13, 10, 8, 0.6);
+  padding: 0.75rem;
+  border-radius: 8px;
+  margin: 0.5rem 0;
+}
+
+.chat-messages,
+.preview,
+.confirmed-pitch-preview,
+.drafting-chat .task-log {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.chat-messages::-webkit-scrollbar,
+.preview::-webkit-scrollbar,
+.confirmed-pitch-preview::-webkit-scrollbar,
+.drafting-chat .task-log::-webkit-scrollbar {
+  display: none;
+}
+
+.msg-system pre {
+  color: var(--tavern-muted);
+  font-size: 0.85rem;
+}
+
+.drafting-input-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+button.warn {
+  border-color: #a85c4a;
+  color: #e8b4a8;
+}
+
+.draft-editor {
+  width: 100%;
+  min-height: 60vh;
+  margin-top: 0.75rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  padding: 1rem;
+  background: rgba(13, 10, 8, 0.5);
+  color: var(--tavern-cream);
+  border: 1px solid var(--tavern-border);
+  border-radius: 8px;
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.editor-title-input {
+  min-width: 220px;
+  flex: 1;
+  background: rgba(13, 10, 8, 0.5);
+  color: var(--tavern-cream);
+  border: 1px solid var(--tavern-border);
+  border-radius: 6px;
+  padding: 0.38rem 0.55rem;
+}
+
+.volume-group {
+  margin-bottom: 1rem;
+}
+
+.volume-label {
+  font-size: 0.85rem;
+  color: var(--tavern-amber);
+  margin: 0.5rem 0 0.35rem;
+  font-weight: 600;
+}
+
+.draft-files-heading {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--tavern-muted);
+}
+
+.draft-file-list {
+  list-style: none;
+  padding: 0;
+  font-size: 0.82rem;
+}
+
+.draft-file-btn {
+  background: none;
+  border: none;
+  color: var(--tavern-cream);
+  cursor: pointer;
+  padding: 0.2rem 0;
+  text-align: left;
+}
+
+.draft-file-btn:hover {
+  color: var(--tavern-amber);
+}
+
+.drafting-toolbar {
+  margin-bottom: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.task-progress {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.task-progress-bar {
+  height: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.task-progress-fill {
+  height: 100%;
+  background: var(--tavern-amber);
+  transition: width 0.3s ease;
+}
+
+.task-progress-label {
+  font-size: 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.phase-suggestion {
+  font-size: 0.9rem;
+  color: var(--tavern-amber);
+  border-left: 3px solid var(--tavern-amber);
+  padding-left: 0.65rem;
+  margin: 0.5rem 0;
+}
+
+/* —— 场景背景 —— */
+html[data-scene="tavern"] .tavern-main {
+  background-image:
+    linear-gradient(180deg, rgba(20, 16, 12, 0.88) 0%, rgba(20, 16, 12, 0.95) 100%),
+    radial-gradient(ellipse 80% 50% at 50% 0%, var(--scene-glow), transparent),
+    url("/scenes/tavern.webp"),
+    linear-gradient(180deg, #2a1f14 0%, #14100c 100%);
+}
+
+html[data-scene="campus"] .tavern-main {
+  background-image:
+    linear-gradient(180deg, rgba(18, 28, 42, 0.9) 0%, rgba(14, 20, 32, 0.96) 100%),
+    radial-gradient(ellipse 70% 45% at 80% 10%, var(--scene-glow), transparent),
+    url("/scenes/campus.webp"),
+    linear-gradient(160deg, #1e3a52 0%, #121a28 100%);
+}
+
+html[data-scene="church"] .tavern-main {
+  background-image:
+    linear-gradient(180deg, rgba(22, 20, 36, 0.92) 0%, rgba(16, 14, 28, 0.97) 100%),
+    radial-gradient(circle at 30% 20%, var(--scene-glow), transparent 55%),
+    url("/scenes/church.webp"),
+    linear-gradient(180deg, #2a2640 0%, #12101c 100%);
+}
+
+html[data-scene="wasteland"] .tavern-main {
+  background-image:
+    linear-gradient(180deg, rgba(32, 22, 16, 0.9) 0%, rgba(20, 14, 10, 0.96) 100%),
+    radial-gradient(ellipse 90% 40% at 50% 0%, var(--scene-glow), transparent),
+    url("/scenes/wasteland.webp"),
+    linear-gradient(180deg, #4a3020 0%, #1a120c 100%);
+}
+
+html[data-scene="forest"] .tavern-main {
+  background-image:
+    linear-gradient(180deg, rgba(14, 28, 22, 0.9) 0%, rgba(10, 20, 16, 0.96) 100%),
+    radial-gradient(ellipse 60% 50% at 20% 80%, var(--scene-glow), transparent),
+    url("/scenes/forest.webp"),
+    linear-gradient(180deg, #1a3428 0%, #0e1812 100%);
+}
+
+html[data-scene="night-market"] .tavern-main {
+  background-image:
+    linear-gradient(180deg, rgba(20, 14, 32, 0.9) 0%, rgba(12, 10, 24, 0.96) 100%),
+    radial-gradient(ellipse 70% 40% at 60% 0%, var(--scene-glow), transparent),
+    url("/scenes/night-market.webp"),
+    linear-gradient(160deg, #2a1840 0%, #100c1c 100%);
+}
+
+html[data-scene="library"] .tavern-main {
+  background-image:
+    linear-gradient(180deg, rgba(28, 24, 18, 0.9) 0%, rgba(18, 14, 10, 0.96) 100%),
+    radial-gradient(ellipse 50% 40% at 70% 30%, var(--scene-glow), transparent),
+    url("/scenes/library.webp"),
+    linear-gradient(180deg, #3d3226 0%, #1a140c 100%);
+}
+
+/* —— 干杯 / 梦游 按钮 —— */
+.tavern-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.tavern-action-icon {
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.tavern-action-cheers .tavern-action-icon {
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25));
+}
+
+.tavern-action-dreamwalk .tavern-action-icon {
+  opacity: 0.95;
+}
+
+button.tavern-action-btn.secondary,
+.tavern-action-btn.secondary {
+  background: color-mix(in srgb, var(--scene-accent, var(--tavern-amber)) 18%, transparent);
+  color: var(--tavern-cream);
+  border-color: color-mix(in srgb, var(--scene-accent, var(--tavern-amber)) 45%, var(--tavern-border));
+}
+
+/* —— 场景选择器 —— */
+.nav-scene-picker {
+  margin-left: auto;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.scene-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.scene-picker-label {
+  font-size: 0.8rem;
+  color: var(--tavern-muted);
+  letter-spacing: 0.06em;
+}
+
+.scene-picker-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.scene-picker-compact .scene-picker-options {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: min(100%, 520px);
+  padding-bottom: 2px;
+}
+
+.scene-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--tavern-border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--tavern-cream);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.scene-chip-hint {
+  font-size: 0.68rem;
+  display: none;
+}
+
+.scene-chip-active {
+  border-color: var(--tavern-amber);
+  background: color-mix(in srgb, var(--tavern-amber) 22%, transparent);
+  color: var(--tavern-cream);
+}
+
+.tavern-footer-tag {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.novel-continue-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tavern-amber) 25%, transparent);
+  color: var(--tavern-amber);
+  border: 1px solid color-mix(in srgb, var(--tavern-amber) 40%, transparent);
+}
+
+.novel-list-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.workflow-actions {
+  margin: 0.75rem 0;
+}
+
+@media (max-width: 900px) {
+  .home-grid,
+  .workspace-main,
+  .intake-layout,
+  .workflow-stage-body,
+  .drafting-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .intake-aside {
+    position: static;
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    text-align: left;
+  }
+
+  .intake-portrait {
+    width: 96px;
+    flex-shrink: 0;
+  }
+
+  .guide-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+
+  .nav-scene-picker {
+    margin-left: 0;
+    width: 100%;
+    order: 10;
+  }
+
+  .tavern-nav {
+    flex-wrap: wrap;
+  }
+
+  .scene-picker-compact .scene-picker-options {
+    max-width: 100%;
+  }
+}

@@ -1,0 +1,65 @@
+# 复制为应用数据目录中的 llm-config.yaml，并在 UI 中填入 API Key。
+# 勿将含真实 Key 的文件提交到 Git。
+
+defaults:
+  temperature: 0.7
+  max_tokens: 8192
+  timeout_secs: 120
+
+roles:
+  novel-intake: planner
+  novel-architect: planner
+  novel-worldbuilder: planner
+  novel-cast: planner
+  novel-scene-planner: planner
+  novel-writer: writer
+  novel-continuity: reviewer
+  novel-editor: writer
+
+profiles:
+  planner:
+    provider_id: deepseek
+    model: deepseek-chat
+    temperature: 0.6
+  writer:
+    provider_id: deepseek
+    model: deepseek-chat
+    temperature: 0.85
+  reviewer:
+    provider_id: deepseek
+    model: deepseek-chat
+    temperature: 0.3
+
+providers:
+  deepseek:
+    kind: openai_compat
+    base_url: https://api.deepseek.com/v1
+    api_key_ref: deepseek   # 指向 keyring 条目名
+
+  openai:
+    kind: openai_compat
+    base_url: https://api.openai.com/v1
+    api_key_ref: openai
+
+  anthropic:
+    kind: anthropic
+    base_url: https://api.anthropic.com
+    api_key_ref: anthropic
+
+  google:
+    kind: google
+    base_url: https://generativelanguage.googleapis.com
+    api_key_ref: google
+
+  # 示例：在 profiles 里把 provider_id 改为 anthropic / google，model 填厂商型号
+  # planner:
+  #   provider_id: google
+  #   model: gemini-2.0-flash
+  # planner:
+  #   provider_id: anthropic
+  #   model: claude-sonnet-4-20250514
+
+  ollama:
+    kind: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    api_key_ref: none

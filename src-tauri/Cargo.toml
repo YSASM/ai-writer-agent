@@ -1,0 +1,31 @@
+[package]
+name = "ai-writer-agent"
+version = "0.1.0"
+description = "Pure-client novel writing agent"
+edition = "2021"
+
+[lib]
+name = "ai_writer_agent_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+# native-tls 避免 Windows 上 ring/cc-rs 与 MSVC 的编译问题
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "native-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+anyhow = "1"
+thiserror = "2"
+dirs = "6"
+futures-util = "0.3"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+keyring = { version = "3", features = ["windows-native"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "std", "time", "chrono"] }
+tracing-appender = "0.2"

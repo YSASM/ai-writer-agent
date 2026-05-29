@@ -1,0 +1,16 @@
+chapters:
+  - id: ch-001
+    title: "抵港"
+    pov: "第三人称有限"
+    premise: "主角飞船抵达边境星港，遇见旧识海关官。"
+    status: planned
+  - id: ch-002
+    title: "失物"
+    pov: "第三人称有限"
+    premise: "行李丢失引发一场误会，牵出走私线索。"
+    status: planned
+  - id: ch-003
+    title: "离港"
+    pov: "第三人称有限"
+    premise: "主角必须在起飞前做出是否揭发真相的选择。"
+    status: planned

@@ -1,0 +1,36 @@
+{
+  "model": "gemini-2.5-flash-image",
+  "fallbackModel": "gemini-3.1-flash-image-preview",
+  "aspectRatio": "16:9",
+  "styleReference": "Japanese anime visual novel background, painterly, atmospheric, no characters, no text, no watermark.",
+  "scenes": [
+    {
+      "id": "tavern",
+      "prompt": "Cozy fantasy writing tavern interior, wooden bar, warm amber lanterns, shelves of books and bottles, evening mood"
+    },
+    {
+      "id": "campus",
+      "prompt": "Japanese high school campus at golden hour, cherry blossoms, classroom windows, soft blue sky, peaceful anime scenery"
+    },
+    {
+      "id": "church",
+      "prompt": "Gothic church interior with stained glass windows, violet and gold light beams, stone arches, quiet sacred atmosphere"
+    },
+    {
+      "id": "wasteland",
+      "prompt": "Post-apocalyptic wasteland vista through broken window, orange dusty sky, rusted metal ruins, melancholic sci-fi mood"
+    },
+    {
+      "id": "forest",
+      "prompt": "Enchanted forest at twilight, fireflies, mossy trees, deep green and teal mist, fantasy anime background"
+    },
+    {
+      "id": "night-market",
+      "prompt": "Rainy East Asian night market alley, neon signs reflections on wet pavement, pink and cyan lights, cyberpunk-lite anime"
+    },
+    {
+      "id": "library",
+      "prompt": "Classic writer study library, tall bookshelves, desk lamp warm glow, leather chairs, dust motes in air, cozy vintage"
+    }
+  ]
+}

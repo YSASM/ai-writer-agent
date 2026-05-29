@@ -1,0 +1,64 @@
+{
+  "width": 360,
+  "height": 480,
+  "aspectRatio": "3:4",
+  "model": "gemini-3-pro-image",
+  "modelResolved": "gemini-3-pro-image-preview",
+  "imageSize": "1K",
+  "delayMs": 8000,
+  "styleReference": "Art style reference: Mushoku Tensei (Jobless Reincarnation / 無職転生) western fantasy Japanese anime manga look — detailed anime lineart, soft painterly cel-shading, cinematic warm lighting, rich medieval-fantasy atmosphere, semi-realistic anime proportions (not chibi), expressive eyes, TV anime key visual quality like Studio Bind.",
+  "guides": [
+    {
+      "id": "neko-mama",
+      "prompt": "Anime visual novel portrait, cat-girl landlady Miya, golden eyes, cat ears and tail, western fantasy tavern apron with coin brooch, warm amber lantern light, wooden tavern background, kawaii young girl, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "kitsune-barkeep",
+      "prompt": "Anime visual novel portrait, fox-girl bartender, fox ears fluffy tail white tip, elegant Chinese hanfu barmaid red and cream, wiping teacup, paper lanterns, moonlit xianxia tavern, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "usagi-scribe",
+      "prompt": "Anime visual novel portrait, rabbit-girl accountant, long rabbit ears, pink white modern cute outfit holding ledger, soft pastel urban cafe corner in fantasy tavern, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "okami-ranger",
+      "prompt": "Anime visual novel portrait, wolf-girl ranger, gray wolf ears, rugged scarf leather jacket, post-apocalyptic orange sky through tavern window, cool gentle eyes, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "fukurou-sleuth",
+      "prompt": "Anime visual novel portrait, owl-girl detective, small owl ears feather hair clips, dark purple detective coat, mysterious night tavern lamp, sharp but cute eyes, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "ryu-host",
+      "prompt": "Anime visual novel portrait, dragon-girl shopkeeper, small dragon horns and tail, teal eastern fantasy robes, spiritual energy glow, oriental tavern decor, kawaii young girl, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "tanuki-raconteur",
+      "prompt": "Anime visual novel portrait, tanuki-girl storyteller, raccoon ears fluffy tail, storyteller vest and scroll, whimsical tavern stage corner, playful smile, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "komori-curator",
+      "prompt": "Anime visual novel portrait, bat-girl librarian, bat ears wing cape, gothic dark purple outfit, dim forbidden books corner in tavern, mysterious soft lighting, kawaii, half-body, cel-shaded, wholesome not horror, no text"
+    },
+    {
+      "id": "shika-maiden",
+      "prompt": "Anime visual novel portrait, deer-girl tea maiden, deer ears small antler buds, elegant ancient Chinese dress, tea set steam, warm classical tavern pavilion, gentle serene, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "tori-navigator",
+      "prompt": "Anime visual novel portrait, bird-girl navigator, feather hair bird wings small, sci-fi blue white uniform with star map hologram, cosmic window in tavern, cheerful, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "panda-patissier",
+      "prompt": "Anime visual novel portrait, panda-girl pastry chef, panda ears, cute chef apron holding macarons, cozy bright bakery corner in tavern, soft green warm tones, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "ferret-idol",
+      "prompt": "Anime visual novel portrait, ferret-girl school idol trainee, ferret ears, purple idol-school uniform with ribbon, sparkling stage lights in tavern backroom, energetic cute pose, kawaii, half-body, cel-shaded, wholesome, no text"
+    },
+    {
+      "id": "tako-oracle",
+      "prompt": "Anime visual novel portrait, octopus-girl oracle guide, short tentacle hair tendrils with suction cups, deep blue teal dress with constellation brooch, holding glowing compass orb, mysterious gentle smile, deep sea blue tavern aquarium window background, kawaii young girl, half-body, cel-shaded, wholesome, no text"
+    }
+  ]
+}

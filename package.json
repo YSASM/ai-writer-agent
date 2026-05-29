@@ -1,0 +1,36 @@
+{
+  "name": "ai-writer-agent",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 tauri-dev",
+    "tauri:build": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 tauri-build",
+    "guides:portraits": "node scripts/generate-guide-portraits.mjs",
+    "scenes:backgrounds": "node scripts/generate-scene-backgrounds.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.4.0",
+    "@tauri-apps/plugin-shell": "^2.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.4.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "sharp": "^0.33.5",
+    "typescript": "~5.6.2",
+    "vite": "^6.0.3"
+  }
+}
