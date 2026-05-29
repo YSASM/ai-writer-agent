@@ -17,6 +17,7 @@ export default function NovelPage() {
   const navigate = useNavigate();
   const [workspace, setWorkspace] = useState<NovelWorkspace | null>(null);
   const [openingFolder, setOpeningFolder] = useState(false);
+  const [hasContent, setHasContent] = useState(false);
   const toast = useToast();
 
   const load = useCallback(() => {
@@ -32,6 +33,14 @@ export default function NovelPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!slug) return;
+    api
+      .listChapterDrafts(slug)
+      .then((d) => setHasContent(d.length > 0))
+      .catch(() => setHasContent(false));
+  }, [slug, workspace?.meta.phase]);
 
   async function openFolder() {
     if (!slug) return;
@@ -51,6 +60,9 @@ export default function NovelPage() {
   const guide = workspace?.guide ?? null;
   const plan = workspace?.phase_plan;
   const phase = normalizePhase(meta?.phase ?? "title_pitch");
+  const canExport =
+    hasContent &&
+    (phase === "drafting" || phase === "review" || phase === "done");
 
   useEffect(() => {
     if (
@@ -99,12 +111,22 @@ export default function NovelPage() {
                 onClick={() => void openFolder()}
                 disabled={openingFolder}
               >
-                {openingFolder ? "正在打开…" : "打开文件夹"}
+                {openingFolder ? "正在连接源头…" : "梦境源头"}
               </button>
               <button
                 type="button"
                 className="secondary"
+                disabled={!canExport}
+                title={
+                  canExport
+                    ? "导出小说"
+                    : "需在正文阶段且至少有一章有内容才能导出小说"
+                }
                 onClick={async () => {
+                  if (!canExport) {
+                    toast.info("需在正文阶段且至少有一章有内容才能导出小说");
+                    return;
+                  }
                   try {
                     const text = await api.exportNovel(slug);
                     toast.success(`已导出 exports/full.md（${text.length} 字）`);
@@ -113,22 +135,30 @@ export default function NovelPage() {
                   }
                 }}
               >
-                导出全书
+                梦境析出
               </button>
               {phase === "drafting" && (
                 <button
                   type="button"
-                  className="secondary"
+                  className="secondary warn"
                   onClick={async () => {
+                    if (
+                      !window.confirm(
+                        "确定回到大纲阶段重写吗？当前写作内容会保留为各章 v1 版本。",
+                      )
+                    ) {
+                      return;
+                    }
                     try {
-                      await api.advanceNovelPhase(slug);
+                      await api.rollbackToOutline(slug);
+                      toast.info("已回到大纲阶段，可继续重写大纲");
                       load();
                     } catch (e) {
                       toast.error(String(e));
                     }
                   }}
                 >
-                  进入审校阶段
+                  梦境重构
                 </button>
               )}
             </div>

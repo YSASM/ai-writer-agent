@@ -234,7 +234,7 @@ export default function ChatPanel({
         {busy && !pending && followLatest && (
           <ThinkingIndicator text={`${roleLabel(roleSkill)}在思考回复`} />
         )}
-        {failedRequest && !busy && !pending && followLatest && (
+        {failedRequest && !busy && !pending && (
           <GuideBrainOverloadRetry
             guideName={roleLabel(failedRequest.roleAtRequest)}
             onRetry={() => void retrySend()}

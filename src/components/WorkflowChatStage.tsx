@@ -9,7 +9,20 @@ import { useToast } from "../context/ToastContext";
 import { useChatStream } from "../hooks/useChatStream";
 import { useLazyMessageWindow } from "../hooks/useLazyMessageWindow";
 import { api } from "../lib/api";
-import type { GuideInfo, WorkflowSession } from "../lib/types";
+import type { ChapterEntry, GuideInfo, WorkflowSession } from "../lib/types";
+
+// 与后端 novel_flow::PHASE_MARK_CHAPTERS 保持一致
+const PHASE_MARK_CHAPTERS = "\u241E__PHASE_CHAPTERS__\u241E";
+
+function groupChaptersByVolume(chapters: ChapterEntry[]) {
+  const map = new Map<string, ChapterEntry[]>();
+  for (const ch of chapters) {
+    const vol = ch.volume?.trim() || "未分卷";
+    if (!map.has(vol)) map.set(vol, []);
+    map.get(vol)!.push(ch);
+  }
+  return [...map.entries()];
+}
 
 interface Props {
   slug: string;
@@ -54,6 +67,10 @@ export default function WorkflowChatStage({
   const [titleSkipped, setTitleSkipped] = useState(false);
   const [options, setOptions] = useState<string[]>([]);
   const [artifact, setArtifact] = useState("");
+  const [chapters, setChapters] = useState<ChapterEntry[]>([]);
+  const [outlineGenPhase, setOutlineGenPhase] = useState<"outline" | "chapters">(
+    "outline",
+  );
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [pending, setPending] = useState("");
@@ -83,6 +100,13 @@ export default function WorkflowChatStage({
   }, []);
 
   const appendPending = useCallback((chunk: string) => {
+    // 后端在进入“生成章节”阶段时会推送该标记。
+    if (chunk.includes(PHASE_MARK_CHAPTERS)) {
+      setOutlineGenPhase("chapters");
+      const cleaned = chunk.split(PHASE_MARK_CHAPTERS).join("");
+      if (cleaned) setPending((p) => p + cleaned);
+      return;
+    }
     setPending((p) => p + chunk);
   }, []);
 
@@ -93,6 +117,16 @@ export default function WorkflowChatStage({
     const text = await api.readProjectFile(slug, artifactPath);
     setArtifact(text);
   }, [slug, showArtifact, artifactPath]);
+
+  const loadChapters = useCallback(async () => {
+    if (step !== "outline") return;
+    try {
+      const list = await api.listChapters(slug);
+      setChapters(list);
+    } catch {
+      /* 章表尚未生成时忽略 */
+    }
+  }, [slug, step]);
 
   const applySession = useCallback(
     (session: WorkflowSession, optionsFromResponse?: string[]) => {
@@ -129,6 +163,7 @@ export default function WorkflowChatStage({
         setBusy(true);
         setPending("");
         setWorkflowRetry(null);
+        setOutlineGenPhase("outline");
       }
       try {
         const res = await api.workflowChat(
@@ -145,6 +180,7 @@ export default function WorkflowChatStage({
         applySession(res.session, res.options ?? []);
         if (res.artifact) setArtifact(res.artifact);
         else if (showArtifact) await loadArtifact();
+        await loadChapters();
         if (!useStream && !silent) setBusy(false);
         if (!silent) setWorkflowRetry(null);
         return res;
@@ -158,7 +194,7 @@ export default function WorkflowChatStage({
         return null;
       }
     },
-    [slug, step, initialSubStep, applySession, showArtifact, loadArtifact],
+    [slug, step, initialSubStep, applySession, showArtifact, loadArtifact, loadChapters],
   );
 
   const callWorkflow = useCallback(
@@ -176,6 +212,7 @@ export default function WorkflowChatStage({
         if (cancelled) return;
         applySession(session);
         if (showArtifact) await loadArtifact();
+        await loadChapters();
         if (!cancelled) setReady(true);
         const sub = session.sub_step || initialSubStep;
         if (sub === "complete") {
@@ -311,16 +348,44 @@ export default function WorkflowChatStage({
       </div>
       <div
         className={`workflow-stage-body ${
-          showArtifact && artifact ? "with-artifact" : "no-artifact"
+          showArtifact && (artifact || chapters.length > 0)
+            ? "with-artifact"
+            : "no-artifact"
         }`}
       >
-        {showArtifact && artifact && (
-          <aside className="card tavern-panel workflow-artifact">
-            <h4>当前稿</h4>
-            <div className="artifact-markdown">
-              <ReactMarkdown>{artifact.slice(0, 12000)}</ReactMarkdown>
-            </div>
-          </aside>
+        {showArtifact && (artifact || chapters.length > 0) && (
+          <div className="workflow-side">
+            {artifact && (
+              <aside className="card tavern-panel workflow-artifact">
+                <h4>当前稿</h4>
+                <div className="artifact-markdown">
+                  <ReactMarkdown>{artifact.slice(0, 12000)}</ReactMarkdown>
+                </div>
+              </aside>
+            )}
+            {chapters.length > 0 && (
+              <aside className="card tavern-panel workflow-chapters">
+                <h4>章节（{chapters.length} 章）</h4>
+                <div className="workflow-chapters-list">
+                  {groupChaptersByVolume(chapters).map(([vol, items]) => (
+                    <div key={vol} className="workflow-volume-group">
+                      <h5 className="workflow-volume-label">{vol}</h5>
+                      <ul>
+                        {items.map((ch) => (
+                          <li key={ch.id}>
+                            <span className="workflow-ch-id">{ch.id}</span>
+                            <span className="workflow-ch-title">
+                              {ch.title || "未命名"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </aside>
+            )}
+          </div>
         )}
         <div className="card tavern-panel workflow-chat">
           <div className="chat-messages" ref={scrollRef} onScroll={onHistoryScroll}>
@@ -344,14 +409,16 @@ export default function WorkflowChatStage({
               <ThinkingIndicator
                 text={
                   isWritingStep
-                    ? `${guideName}正在写作`
+                    ? outlineGenPhase === "chapters"
+                      ? `${guideName}正在按分卷生成章节`
+                      : `${guideName}正在编写大纲`
                     : step === "title_pitch" && subStep === "titles"
                     ? `${guideName}在琢磨书名`
                     : `${guideName}在想`
                 }
               />
             )}
-            {workflowRetry && !busy && !pending && followLatest && (
+            {workflowRetry && !busy && !pending && (
               <GuideBrainOverloadRetry
                 guideName={guideName}
                 onRetry={() => void retryWorkflow()}

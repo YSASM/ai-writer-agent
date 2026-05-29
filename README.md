@@ -36,6 +36,8 @@ cd d:\workspace\ai-writer-agent
 .\scripts\dev-cargo.ps1 check      # 在 vcvars64 内编译（推荐若缺 kernel32.lib）
 .\scripts\dev.ps1 npm-install      # 需 Node
 .\scripts\dev.ps1 tauri-dev        # 启动桌面应用
+.\scripts\push.ps1 -Message "chore: update"   # 一键 add/commit/push
+.\scripts\dev.ps1 drafting-regression       # 起草链路回归预检+清单
 ```
 
 详见 [D:\env\README.md](file:///D:/env/README.md) 与 [@ai-writer-build](skills/ai-writer-build/progress.md)。

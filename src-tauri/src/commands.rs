@@ -25,6 +25,12 @@ use crate::novel_flow::{
 };
 use crate::workflow::{self, RunRoleStepResult, RoleInfo};
 
+fn command_error(command: &'static str, err: impl std::fmt::Display) -> String {
+    let msg = err.to_string();
+    app_log::log_error(&format!("[command:{command}] {msg}"));
+    msg
+}
+
 #[derive(Serialize)]
 pub struct HealthCheck {
     pub ok: bool,
@@ -146,6 +152,17 @@ pub fn log_error_message(message: String) {
     app_log::log_error(msg);
 }
 
+/// 前端用户行为日志（进入页面、点击按钮等），便于后续 AI 定位问题。
+#[tauri::command]
+pub fn log_action(kind: String, detail: String) {
+    let kind = kind.trim();
+    let detail = detail.trim();
+    if kind.is_empty() && detail.is_empty() {
+        return;
+    }
+    app_log::log_action(kind, detail);
+}
+
 #[tauri::command]
 pub fn get_app_paths() -> AppPaths {
     AppPaths {
@@ -170,17 +187,17 @@ pub fn get_data_root_info() -> DataRootInfo {
 pub fn set_data_root(path: String) -> Result<DataRootInfo, String> {
     let raw = path.trim();
     if raw.is_empty() {
-        paths::reset_data_root_to_default().map_err(|e| e.to_string())?;
+        paths::reset_data_root_to_default().map_err(|e| command_error("set_data_root", e))?;
     } else {
         let target = PathBuf::from(raw);
-        paths::migrate_data_root(&target).map_err(|e| e.to_string())?;
+        paths::migrate_data_root(&target).map_err(|e| command_error("set_data_root", e))?;
     }
     Ok(get_data_root_info())
 }
 
 #[tauri::command]
 pub fn list_novels() -> Result<Vec<String>, String> {
-    project::list_novel_slugs().map_err(|e| e.to_string())
+    project::list_novel_slugs().map_err(|e| command_error("list_novels", e))
 }
 
 #[tauri::command]
@@ -190,13 +207,13 @@ pub fn create_novel(req: CreateNovelRequest) -> Result<CreateNovelResult, String
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| project::slugify(&req.title));
     project::create_novel(&slug, &req.title)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| command_error("create_novel", e))?;
     Ok(CreateNovelResult { slug })
 }
 
 #[tauri::command]
 pub fn get_novel_meta(slug: String) -> Result<NovelMeta, String> {
-    project::get_meta(&slug).map_err(|e| e.to_string())
+    project::get_meta(&slug).map_err(|e| command_error("get_novel_meta", e))
 }
 
 #[derive(Serialize)]
@@ -209,12 +226,12 @@ pub struct NovelWorkspace {
 
 #[tauri::command]
 pub fn list_novel_summaries() -> Result<Vec<NovelSummary>, String> {
-    project::list_novel_summaries().map_err(|e| e.to_string())
+    project::list_novel_summaries().map_err(|e| command_error("list_novel_summaries", e))
 }
 
 #[tauri::command]
 pub fn get_novel_workspace(slug: String) -> Result<NovelWorkspace, String> {
-    let meta = project::get_meta(&slug).map_err(|e| e.to_string())?;
+    let meta = project::get_meta(&slug).map_err(|e| command_error("get_novel_workspace", e))?;
     let guide = meta
         .guide_id
         .as_deref()
@@ -232,11 +249,11 @@ pub fn get_novel_workspace(slug: String) -> Result<NovelWorkspace, String> {
 
 #[tauri::command]
 pub fn advance_novel_phase(slug: String) -> Result<NovelMeta, String> {
-    let meta = project::get_meta(&slug).map_err(|e| e.to_string())?;
+    let meta = project::get_meta(&slug).map_err(|e| command_error("advance_novel_phase", e))?;
     let current = workflow::normalize_phase(&meta.phase);
     let next = workflow::next_phase_id(current)
         .ok_or_else(|| "已是最终阶段，无需推进".to_string())?;
-    project::set_phase(&slug, next).map_err(|e| e.to_string())
+    project::set_phase(&slug, next).map_err(|e| command_error("advance_novel_phase", e))
 }
 
 #[tauri::command]
@@ -245,7 +262,8 @@ pub fn write_project_file(
     relative_path: String,
     content: String,
 ) -> Result<(), String> {
-    project::write_text_file(&slug, &relative_path, &content).map_err(|e| e.to_string())
+    project::write_text_file(&slug, &relative_path, &content)
+        .map_err(|e| command_error("write_project_file", e))
 }
 
 #[tauri::command]
@@ -255,12 +273,40 @@ pub fn read_task_log(slug: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn list_chapters(slug: String) -> Result<Vec<ChapterEntry>, String> {
-    project::list_chapters(&slug).map_err(|e| e.to_string())
+    project::list_chapters(&slug).map_err(|e| command_error("list_chapters", e))
 }
 
 #[tauri::command]
 pub fn list_chapter_drafts(slug: String) -> Result<Vec<project::DraftFileEntry>, String> {
-    project::list_chapter_drafts(&slug).map_err(|e| e.to_string())
+    project::list_chapter_drafts(&slug).map_err(|e| command_error("list_chapter_drafts", e))
+}
+
+#[tauri::command]
+pub fn list_chapter_versions(
+    slug: String,
+    chapter_id: String,
+) -> Result<Vec<project::DraftFileEntry>, String> {
+    project::list_chapter_versions(&slug, &chapter_id)
+        .map_err(|e| command_error("list_chapter_versions", e))
+}
+
+#[tauri::command]
+pub fn read_chapter_version(slug: String, chapter_id: String, version: u32) -> Result<String, String> {
+    project::read_chapter_version(&slug, &chapter_id, version)
+        .map_err(|e| command_error("read_chapter_version", e))
+}
+
+#[tauri::command]
+pub fn delete_chapter_version(slug: String, chapter_id: String, version: u32) -> Result<(), String> {
+    project::delete_chapter_version(&slug, &chapter_id, version)
+        .map_err(|e| command_error("delete_chapter_version", e))
+}
+
+#[tauri::command]
+pub fn rollback_to_outline(slug: String) -> Result<NovelMeta, String> {
+    project::snapshot_latest_drafts_as_v1(&slug)
+        .map_err(|e| command_error("rollback_to_outline", e))?;
+    workflow::set_phase_checked(&slug, "outline").map_err(|e| command_error("rollback_to_outline", e))
 }
 
 #[tauri::command]
@@ -270,7 +316,8 @@ pub fn get_workflow_session(
     default_sub_step: String,
 ) -> Result<WorkflowSession, String> {
     if step == "title_pitch" {
-        return novel_flow::ensure_title_pitch_session(&slug).map_err(|e| e.to_string());
+        return novel_flow::ensure_title_pitch_session(&slug)
+            .map_err(|e| command_error("get_workflow_session", e));
     }
     Ok(novel_flow::load_session(
         &slug,
@@ -281,19 +328,51 @@ pub fn get_workflow_session(
 
 #[tauri::command]
 pub fn read_project_file(slug: String, relative_path: String) -> Result<String, String> {
-    project::read_text_file(&slug, &relative_path).map_err(|e| e.to_string())
+    project::read_text_file(&slug, &relative_path)
+        .map_err(|e| command_error("read_project_file", e))
 }
 
 #[tauri::command]
 pub fn read_chapter_preview(slug: String, chapter_id: String) -> Result<String, String> {
-    project::read_chapter_preview(&slug, &chapter_id).map_err(|e| e.to_string())
+    project::read_chapter_preview(&slug, &chapter_id)
+        .map_err(|e| command_error("read_chapter_preview", e))
 }
 
 #[tauri::command]
 pub fn write_draft(req: WriteDraftRequest) -> Result<WriteDraftResult, String> {
     let filename = project::write_draft(&req.slug, &req.chapter_id, &req.content)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| command_error("write_draft", e))?;
     Ok(WriteDraftResult { filename })
+}
+
+#[derive(Deserialize)]
+pub struct UpdateNovelMetaRequest {
+    pub slug: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub pitch: Option<String>,
+}
+
+/// 更新书名/简介（不改变当前阶段），供正文阶段聊天指令调用。
+#[tauri::command]
+pub fn update_novel_meta(req: UpdateNovelMetaRequest) -> Result<NovelMeta, String> {
+    let mut meta = project::get_meta(&req.slug).map_err(|e| command_error("update_novel_meta", e))?;
+    if let Some(t) = req.title.as_deref() {
+        let t = t.trim();
+        if !t.is_empty() {
+            meta.title = t.to_string();
+            project::save_meta(&req.slug, &meta).map_err(|e| command_error("update_novel_meta", e))?;
+        }
+    }
+    if let Some(p) = req.pitch.as_deref() {
+        let p = p.trim();
+        if !p.is_empty() {
+            project::write_text_file(&req.slug, "intake/pitch.md", &format!("# 简介\n\n{p}\n"))
+                .map_err(|e| command_error("update_novel_meta", e))?;
+        }
+    }
+    project::get_meta(&req.slug).map_err(|e| command_error("update_novel_meta", e))
 }
 
 #[tauri::command]
@@ -304,12 +383,12 @@ pub fn update_chapter_meta(req: UpdateChapterMetaRequest) -> Result<(), String> 
         req.title.as_deref(),
         req.premise.as_deref(),
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| command_error("update_chapter_meta", e))
 }
 
 #[tauri::command]
 pub fn export_novel(slug: String) -> Result<String, String> {
-    project::export_full(&slug).map_err(|e| e.to_string())
+    project::export_full(&slug).map_err(|e| command_error("export_novel", e))
 }
 
 #[tauri::command]
@@ -319,25 +398,27 @@ pub fn list_role_skills() -> Vec<RoleInfo> {
 
 #[tauri::command]
 pub fn list_model_presets() -> Result<Vec<ModelPreset>, String> {
-    let text = std::fs::read_to_string(paths::presets_path()).map_err(|e| e.to_string())?;
-    let file: PresetsFile = serde_yaml::from_str(&text).map_err(|e| e.to_string())?;
+    let text = std::fs::read_to_string(paths::presets_path())
+        .map_err(|e| command_error("list_model_presets", e))?;
+    let file: PresetsFile =
+        serde_yaml::from_str(&text).map_err(|e| command_error("list_model_presets", e))?;
     Ok(file.presets)
 }
 
 #[tauri::command]
 pub fn load_llm_config() -> Result<LlmConfig, String> {
-    config::copy_example_if_missing().map_err(|e| e.to_string())?;
-    config::load().map_err(|e| e.to_string())
+    config::copy_example_if_missing().map_err(|e| command_error("load_llm_config", e))?;
+    config::load().map_err(|e| command_error("load_llm_config", e))
 }
 
 #[tauri::command]
 pub fn save_llm_config(cfg: LlmConfig) -> Result<(), String> {
-    config::save(&cfg).map_err(|e| e.to_string())
+    config::save(&cfg).map_err(|e| command_error("save_llm_config", e))
 }
 
 #[tauri::command]
 pub fn set_api_key(ref_name: String, key: String) -> Result<(), String> {
-    secrets::set_api_key(&ref_name, &key).map_err(|e| e.to_string())
+    secrets::set_api_key(&ref_name, &key).map_err(|e| command_error("set_api_key", e))
 }
 
 #[tauri::command]
@@ -347,15 +428,15 @@ pub fn list_api_provider_presets() -> Result<Vec<ProviderPreset>, String> {
 
 #[tauri::command]
 pub fn list_api_keys() -> Result<Vec<ApiKeyEntry>, String> {
-    config::copy_example_if_missing().map_err(|e| e.to_string())?;
-    list_api_key_entries().map_err(|e| e.to_string())
+    config::copy_example_if_missing().map_err(|e| command_error("list_api_keys", e))?;
+    list_api_key_entries().map_err(|e| command_error("list_api_keys", e))
 }
 
 /// 兼容旧接口：返回配置里所有 key 槽位状态
 #[tauri::command]
 pub fn list_api_key_status() -> Result<Vec<ApiKeyStatus>, String> {
-    config::copy_example_if_missing().map_err(|e| e.to_string())?;
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    config::copy_example_if_missing().map_err(|e| command_error("list_api_key_status", e))?;
+    let cfg = config::load().map_err(|e| command_error("list_api_key_status", e))?;
     let mut refs: Vec<String> = cfg
         .providers
         .values()
@@ -383,13 +464,13 @@ pub fn add_api_key(preset_id: String, key: String) -> Result<ApiKeyEntry, String
     if key.is_empty() {
         return Err("API Key 不能为空".into());
     }
-    config::copy_example_if_missing().map_err(|e| e.to_string())?;
-    let mut cfg = config::load().map_err(|e| e.to_string())?;
+    config::copy_example_if_missing().map_err(|e| command_error("add_api_key", e))?;
+    let mut cfg = config::load().map_err(|e| command_error("add_api_key", e))?;
     ensure_provider(&mut cfg, &preset);
-    config::save(&cfg).map_err(|e| e.to_string())?;
-    secrets::set_api_key(&preset.id, key).map_err(|e| e.to_string())?;
+    config::save(&cfg).map_err(|e| command_error("add_api_key", e))?;
+    secrets::set_api_key(&preset.id, key).map_err(|e| command_error("add_api_key", e))?;
     list_api_key_entries()
-        .map_err(|e| e.to_string())?
+        .map_err(|e| command_error("add_api_key", e))?
         .into_iter()
         .find(|e| e.ref_name == preset.id)
         .ok_or_else(|| "保存后未找到条目".to_string())
@@ -397,7 +478,7 @@ pub fn add_api_key(preset_id: String, key: String) -> Result<ApiKeyEntry, String
 
 #[tauri::command]
 pub fn remove_api_key(ref_name: String) -> Result<(), String> {
-    secrets::delete_api_key(&ref_name).map_err(|e| e.to_string())
+    secrets::delete_api_key(&ref_name).map_err(|e| command_error("remove_api_key", e))
 }
 
 #[derive(Serialize)]
@@ -409,7 +490,7 @@ pub struct ProviderModelsResult {
 
 #[tauri::command]
 pub async fn fetch_provider_models(provider_id: String) -> Result<ProviderModelsResult, String> {
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("fetch_provider_models", e))?;
     let provider = cfg
         .providers
         .get(&provider_id)
@@ -417,7 +498,7 @@ pub async fn fetch_provider_models(provider_id: String) -> Result<ProviderModels
         .clone();
     let models = llm::list_provider_models(&provider)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| command_error("fetch_provider_models", e))?;
     let message = format!("已获取 {} 个可选模型", models.len());
     Ok(ProviderModelsResult {
         provider_id,
@@ -436,7 +517,7 @@ pub struct TestLlmProfileRequest {
 #[tauri::command]
 pub async fn test_llm_profile(req: TestLlmProfileRequest) -> Result<TestProviderResult, String> {
     const TEST_TIMEOUT_SECS: u64 = 10;
-    let mut cfg = config::load().map_err(|e| e.to_string())?;
+    let mut cfg = config::load().map_err(|e| command_error("test_llm_profile", e))?;
     cfg.defaults.timeout_secs = TEST_TIMEOUT_SECS;
     let mut profile = cfg
         .profiles
@@ -470,7 +551,7 @@ pub async fn test_llm_profile(req: TestLlmProfileRequest) -> Result<TestProvider
 
 #[tauri::command]
 pub async fn test_provider(provider_id: String) -> Result<TestProviderResult, String> {
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("test_provider", e))?;
     let provider = cfg
         .providers
         .get(&provider_id)
@@ -511,7 +592,7 @@ fn build_messages(slug: Option<&str>, role: &str, req: &ChatRequest) -> Result<V
     let mut messages = req.messages.clone();
     if messages.iter().all(|m| m.role != "system") {
         let system = prompt::build_system_prompt(role, slug)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| command_error("build_messages", e))?;
         messages.insert(
             0,
             ChatMessage {
@@ -525,14 +606,15 @@ fn build_messages(slug: Option<&str>, role: &str, req: &ChatRequest) -> Result<V
 
 #[tauri::command]
 pub async fn chat_completion(req: ChatRequest, slug: Option<String>) -> Result<ChatResponse, String> {
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("chat_completion", e))?;
     let role = req.role_skill.as_deref().unwrap_or("novel-writer");
-    let (profile, provider) = config::resolve_profile(&cfg, role).map_err(|e| e.to_string())?;
+    let (profile, provider) =
+        config::resolve_profile(&cfg, role).map_err(|e| command_error("chat_completion", e))?;
     let messages = build_messages(slug.as_deref(), role, &req)?;
 
     llm::chat_for_profile(&cfg, profile, provider, messages)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| command_error("chat_completion", e))
 }
 
 #[tauri::command]
@@ -541,9 +623,10 @@ pub async fn chat_completion_stream(
     req: ChatRequest,
     slug: Option<String>,
 ) -> Result<ChatResponse, String> {
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("chat_completion_stream", e))?;
     let role = req.role_skill.as_deref().unwrap_or("novel-writer");
-    let (profile, provider) = config::resolve_profile(&cfg, role).map_err(|e| e.to_string())?;
+    let (profile, provider) = config::resolve_profile(&cfg, role)
+        .map_err(|e| command_error("chat_completion_stream", e))?;
     let messages = build_messages(slug.as_deref(), role, &req)?;
 
     let result = llm::chat_stream_for_profile(
@@ -555,7 +638,7 @@ pub async fn chat_completion_stream(
         |chunk| emit_stream(&app, chunk, false),
     )
     .await
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| command_error("chat_completion_stream", e))?;
 
     emit_stream(&app, "", true);
 
@@ -574,12 +657,12 @@ pub async fn run_role_step(
     req: RunRoleStepRequest,
 ) -> Result<RunRoleStepResult, String> {
     cancel.reset();
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("run_role_step", e))?;
     let (profile, provider) = config::resolve_profile(&cfg, &req.role_skill)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| command_error("run_role_step", e))?;
 
     let system = prompt::build_system_prompt(&req.role_skill, Some(&req.slug))
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| command_error("run_role_step", e))?;
     let messages = vec![
         ChatMessage {
             role: "system".to_string(),
@@ -605,7 +688,7 @@ pub async fn run_role_step(
     } else {
         llm::chat_for_profile(&cfg, profile, provider, messages).await
     }
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| command_error("run_role_step", e))?;
 
     if req.stream {
         emit_stream(&app, "", true);
@@ -626,7 +709,8 @@ pub fn get_continuity_review(
     slug: String,
     chapter_id: String,
 ) -> Result<Option<ContinuityReview>, String> {
-    continuity::load_review(&slug, &chapter_id).map_err(|e| e.to_string())
+    continuity::load_review(&slug, &chapter_id)
+        .map_err(|e| command_error("get_continuity_review", e))
 }
 
 #[tauri::command]
@@ -636,17 +720,17 @@ pub fn save_continuity_review(
     assistant_content: String,
 ) -> Result<ContinuityReview, String> {
     continuity::save_review_from_assistant(&slug, &chapter_id, &assistant_content)
-        .map_err(|e| e.to_string())
+        .map_err(|e| command_error("save_continuity_review", e))
 }
 
 #[tauri::command]
 pub fn list_guides() -> Result<Vec<GuideInfo>, String> {
-    guides::list_guides().map_err(|e| e.to_string())
+    guides::list_guides().map_err(|e| command_error("list_guides", e))
 }
 
 #[tauri::command]
 pub fn get_intake_script(guide_id: String) -> Result<IntakeScript, String> {
-    intake::load_script(&guide_id).map_err(|e| e.to_string())
+    intake::load_script(&guide_id).map_err(|e| command_error("get_intake_script", e))
 }
 
 #[tauri::command]
@@ -654,7 +738,8 @@ pub fn ensure_intake_novel(
     guide_id: String,
     slug: Option<String>,
 ) -> Result<EnsureIntakeResult, String> {
-    intake::ensure_intake_novel(&guide_id, slug.as_deref()).map_err(|e| e.to_string())
+    intake::ensure_intake_novel(&guide_id, slug.as_deref())
+        .map_err(|e| command_error("ensure_intake_novel", e))
 }
 
 #[derive(Deserialize)]
@@ -676,17 +761,17 @@ pub fn save_intake_progress(req: SaveIntakeProgressRequest) -> Result<(), String
         &req.phase,
         &req.draft_input,
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| command_error("save_intake_progress", e))
 }
 
 #[tauri::command]
 pub fn delete_novel(slug: String) -> Result<(), String> {
-    project::delete_novel(&slug).map_err(|e| e.to_string())
+    project::delete_novel(&slug).map_err(|e| command_error("delete_novel", e))
 }
 
 #[tauri::command]
 pub fn open_novel_folder(slug: String) -> Result<(), String> {
-    project::open_novel_folder(&slug).map_err(|e| e.to_string())
+    project::open_novel_folder(&slug).map_err(|e| command_error("open_novel_folder", e))
 }
 
 #[tauri::command]
@@ -699,7 +784,7 @@ pub async fn intake_next_question(
     stream: Option<bool>,
 ) -> Result<String, String> {
     cancel.reset();
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("intake_next_question", e))?;
     let stream = stream.unwrap_or(true);
     let q = if stream {
         intake::generate_next_question_stream(
@@ -714,7 +799,7 @@ pub async fn intake_next_question(
     } else {
         intake::generate_next_question(&cfg, &guide_id, &history, user_answer_count).await
     }
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| command_error("intake_next_question", e))?;
     if stream {
         emit_stream(&app, "", true);
     }
@@ -731,7 +816,7 @@ pub async fn intake_swap_question(
     stream: Option<bool>,
 ) -> Result<String, String> {
     cancel.reset();
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("intake_swap_question", e))?;
     let stream = stream.unwrap_or(true);
     let q = if stream {
         intake::swap_intake_question_stream(
@@ -746,7 +831,7 @@ pub async fn intake_swap_question(
     } else {
         intake::swap_intake_question(&cfg, &guide_id, &history, user_answer_count).await
     }
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| command_error("intake_swap_question", e))?;
     if stream {
         emit_stream(&app, "", true);
     }
@@ -758,10 +843,10 @@ pub async fn intake_check_readiness(
     guide_id: String,
     history: Vec<IntakeTurn>,
 ) -> Result<IntakeReadiness, String> {
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("intake_check_readiness", e))?;
     intake::evaluate_intake_readiness(&cfg, &guide_id, &history)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| command_error("intake_check_readiness", e))
 }
 
 #[tauri::command]
@@ -769,10 +854,10 @@ pub async fn finalize_intake_settings(
     guide_id: String,
     history: Vec<IntakeTurn>,
 ) -> Result<IntakeSettings, String> {
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("finalize_intake_settings", e))?;
     intake::synthesize_settings(&cfg, &guide_id, &history)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| command_error("finalize_intake_settings", e))
 }
 
 #[derive(Deserialize)]
@@ -791,9 +876,11 @@ pub fn finalize_settings_chat(req: FinalizeSettingsChatRequest) -> Result<Create
         &req.settings,
         &req.history,
     )
-    .map_err(|e| e.to_string())?;
-    let confirmed = intake::load_or_detect_intake_confirmed(&slug).map_err(|e| e.to_string())?;
-    novel_flow::seed_title_pitch_session(&slug, &confirmed).map_err(|e| e.to_string())?;
+    .map_err(|e| command_error("finalize_settings_chat", e))?;
+    let confirmed = intake::load_or_detect_intake_confirmed(&slug)
+        .map_err(|e| command_error("finalize_settings_chat", e))?;
+    novel_flow::seed_title_pitch_session(&slug, &confirmed)
+        .map_err(|e| command_error("finalize_settings_chat", e))?;
     Ok(CreateNovelResult { slug })
 }
 
@@ -809,7 +896,7 @@ pub async fn workflow_chat(
     stream: Option<bool>,
 ) -> Result<WorkflowChatResponse, String> {
     cancel.reset();
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("workflow_chat", e))?;
     let stream = stream.unwrap_or(true);
     let res = novel_flow::workflow_chat(
         &cfg,
@@ -823,7 +910,7 @@ pub async fn workflow_chat(
         |chunk| emit_stream(&app, chunk, false),
     )
     .await
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| command_error("workflow_chat", e))?;
     if stream {
         emit_stream(&app, "", true);
     }
@@ -844,7 +931,7 @@ pub async fn auto_draft_chapter(
     stream: Option<bool>,
 ) -> Result<AutoDraftResult, String> {
     cancel.reset();
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("auto_draft_chapter", e))?;
     let stream = stream.unwrap_or(true);
     let res = novel_flow::auto_draft_chapter(
         &cfg,
@@ -854,12 +941,12 @@ pub async fn auto_draft_chapter(
         stream,
         |chunk| emit_stream(&app, chunk, false),
     )
-    .await
-    .map_err(|e| e.to_string())?;
+    .await;
+    // 无论成功/失败/取消，都要发送流结束事件，避免前端 busy 卡死。
     if stream {
         emit_stream(&app, "", true);
     }
-    Ok(res)
+    res.map_err(|e| command_error("auto_draft_chapter", e))
 }
 
 #[tauri::command]
@@ -870,14 +957,18 @@ pub async fn auto_draft_all(
     stream: Option<bool>,
 ) -> Result<Vec<AutoDraftResult>, String> {
     cancel.reset();
-    let cfg = config::load().map_err(|e| e.to_string())?;
+    let cfg = config::load().map_err(|e| command_error("auto_draft_all", e))?;
     let stream = stream.unwrap_or(true);
     let mut results = Vec::new();
-    loop {
+    // 内部循环：任何提前返回（取消/出错）后，统一在末尾补发流结束事件。
+    let outcome: Result<(), String> = loop {
         if cancel.check().is_err() {
-            return Err("自动连载已取消".into());
+            break Err("自动连载已取消".into());
         }
-        let chapters = project::list_chapters(&slug).map_err(|e| e.to_string())?;
+        let chapters = match project::list_chapters(&slug) {
+            Ok(c) => c,
+            Err(e) => break Err(command_error("auto_draft_all", e)),
+        };
         let next_empty = chapters
             .iter()
             .find(|c| {
@@ -886,9 +977,9 @@ pub async fn auto_draft_all(
             })
             .map(|c| c.id.clone());
         let Some(next_id) = next_empty else {
-            break;
+            break Ok(());
         };
-        let one = novel_flow::auto_draft_chapter(
+        match novel_flow::auto_draft_chapter(
             &cfg,
             &slug,
             Some(next_id),
@@ -897,13 +988,16 @@ pub async fn auto_draft_all(
             |chunk| emit_stream(&app, chunk, false),
         )
         .await
-        .map_err(|e| e.to_string())?;
-        results.push(one);
-    }
+        {
+            Ok(one) => results.push(one),
+            Err(e) => break Err(command_error("auto_draft_all", e)),
+        }
+    };
     if stream {
         emit_stream(&app, "", true);
     }
-    novel_flow::refresh_task_state(&slug, "idle", None, "自动连载完成");
+    novel_flow::refresh_task_state(&slug, "idle", None, "自动连载结束");
+    outcome?;
     Ok(results)
 }
 
@@ -916,15 +1010,24 @@ pub struct ApplyTitlePitchRequest {
 
 #[tauri::command]
 pub fn apply_title_pitch(req: ApplyTitlePitchRequest) -> Result<NovelMeta, String> {
-    novel_flow::apply_title_pitch(&req.slug, &req.title, &req.pitch).map_err(|e| e.to_string())
+    novel_flow::apply_title_pitch(&req.slug, &req.title, &req.pitch)
+        .map_err(|e| command_error("apply_title_pitch", e))
 }
 
 #[tauri::command]
-pub fn confirm_outline(slug: String) -> Result<NovelMeta, String> {
-    novel_flow::confirm_outline(&slug).map_err(|e| e.to_string())
+pub async fn regenerate_chapter_structure(slug: String) -> Result<u32, String> {
+    let cfg = config::load().map_err(|e| command_error("regenerate_chapter_structure", e))?;
+    let count = novel_flow::regenerate_chapter_structure(&cfg, &slug)
+        .await
+        .map_err(|e| command_error("regenerate_chapter_structure", e))?;
+    Ok(count as u32)
 }
 
 #[tauri::command]
-pub fn confirm_structure(slug: String) -> Result<NovelMeta, String> {
-    novel_flow::confirm_structure(&slug).map_err(|e| e.to_string())
+pub async fn confirm_outline(slug: String) -> Result<NovelMeta, String> {
+    let cfg = config::load().map_err(|e| command_error("confirm_outline", e))?;
+    novel_flow::ensure_chapters_meet_target(&cfg, &slug)
+        .await
+        .map_err(|e| command_error("confirm_outline", e))?;
+    novel_flow::confirm_outline(&slug).map_err(|e| command_error("confirm_outline", e))
 }

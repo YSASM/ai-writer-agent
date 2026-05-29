@@ -5,7 +5,7 @@
 
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("check", "npm-install", "tauri-dev", "tauri-build", "verify")]
+    [ValidateSet("check", "npm-install", "tauri-dev", "tauri-build", "verify", "drafting-regression")]
     [string]$Action = "verify"
 )
 
@@ -54,5 +54,8 @@ switch ($Action) {
         $npm = Join-Path (Split-Path $node) "npm.cmd"
         if (-not (Test-Path "$Root\node_modules")) { & $npm install }
         & $npm exec tauri build
+    }
+    "drafting-regression" {
+        & "$PSScriptRoot\drafting-regression.ps1" -Mode all
     }
 }

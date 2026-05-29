@@ -10,6 +10,9 @@ use crate::project;
 use crate::prompt;
 use crate::workflow;
 
+/// 流式标记：通知前端大纲编写结束、进入章节生成阶段。
+pub const PHASE_MARK_CHAPTERS: &str = "\u{241E}__PHASE_CHAPTERS__\u{241E}";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkflowTurn {
     pub role: String,
@@ -360,8 +363,9 @@ fn workflow_output_rules(step: &str) -> &'static str {
         "outline" | "structure" => "\
 ## 工作流输出格式
 
-只输出一个 JSON 对象：`message`、`options`（可为空数组）、`sub_step`、`artifact`（需要时）。
-在 `outline` 步骤中，还应同时给出 `chapters_artifact`（完整 `chapters.yaml`）。
+只输出一个 JSON 对象：`message`、`options`（可为空数组）、`sub_step`、`artifact`。
+在 `outline` 步骤中，`artifact` 是大纲正文（Markdown），**不要输出 chapters_artifact 或章表**，
+章节会在确认后由系统单独分批生成，避免单次输出过长被截断。
 不要 markdown 代码围栏，不要 JSON 外的任何文字。",
         _ => "\
 只输出单个 JSON 对象，不要 markdown 代码围栏。",
@@ -396,7 +400,12 @@ fn workflow_system(slug: &str, step: &str) -> anyhow::Result<String> {
     ))
 }
 
-fn step_instruction(step: &str, sub_step: &str) -> &'static str {
+fn step_instruction(
+    step: &str,
+    sub_step: &str,
+    selected_title: &str,
+    target_chapters: usize,
+) -> String {
     match (step, sub_step) {
         ("title_pitch", "titles") => {
             "任务：根据上方设定与对话，给出 4–6 个**不同风格**的书名候选。\n\
@@ -404,18 +413,34 @@ fn step_instruction(step: &str, sub_step: &str) -> &'static str {
              - message 用引路人口吻简短说明这些名字的韵味（1–3 句）\n\
              - sub_step 固定为 \"titles\"\n\
              示例：{\"message\":\"这几个名字分别偏轻松、克系和反差感，你点一个顺眼的。\",\"options\":[\"书名甲\",\"书名乙\",\"书名丙\",\"书名丁\"],\"sub_step\":\"titles\"}"
+                .to_string()
         }
         ("title_pitch", "pitch") => {
-            "用户已选书名。提供 3–4 段简介候选（options，每段 2–5 句）。sub_step 固定为 \"pitch\"。\n\
-             示例：{\"message\":\"按不同侧重点写了四版简介，点选或继续改。\",\"options\":[\"简介段落一…\",\"简介段落二…\"],\"sub_step\":\"pitch\"}"
+            let title = if selected_title.trim().is_empty() {
+                "未命名"
+            } else {
+                selected_title.trim()
+            };
+            format!(
+                "用户已选书名：《{title}》。\n\
+                 任务：只围绕这个书名提供 3–4 段简介候选（options，每段 2–5 句）。\n\
+                 严禁使用其他书名或替换成旧标题。sub_step 固定为 \"pitch\"。\n\
+                 示例：{{\"message\":\"按不同侧重点写了四版简介，点选或继续改。\",\"options\":[\"简介段落一…\",\"简介段落二…\"],\"sub_step\":\"pitch\"}}"
+            )
         }
         ("outline", _) => {
-            "写全书大纲（分幕/主线/转折）到 artifact（Markdown），并同时给出初步章表到 chapters_artifact（完整 chapters.yaml，每项含 id, title, volume, pov, premise, status）。用户有修改则两份都重写。JSON：{\"message\",\"options\":[],\"sub_step\":\"outline\",\"artifact\":\"# 大纲\\n…\",\"chapters_artifact\":\"chapters:\\n  - id: ch01\\n    title: …\\n    volume: 第一卷\\n    pov: …\\n    premise: …\\n    status: planned\\n\"}"
+            format!(
+                "写全书大纲到 artifact（Markdown）。必须包含：核心设定、主线与关键转折、\
+                 以及清晰的分卷结构——逐卷给出卷名和该卷涵盖的剧情阶段，整体卷章规模要能支撑约 {target_chapters} 章。\
+                 **不要输出 chapters_artifact 或章表**，章节会在确认后由系统按分卷分批生成。\
+                 只输出 JSON：{{\"message\":\"…\",\"options\":[],\"sub_step\":\"outline\",\"artifact\":\"# 大纲\\n## 第一卷 …\\n…\"}}"
+            )
         }
         ("structure", _) => {
             "划分卷与章。artifact 为完整 chapters.yaml（每项含 id, title, volume, pov, premise, status；volume 可空）。JSON：{\"message\",\"options\":[],\"sub_step\":\"structure\",\"artifact\":\"chapters:\\n  - id: ch01\\n    title: …\\n    volume: 第一卷\\n    pov: …\\n    premise: …\\n    status: planned\\n\"}"
+                .to_string()
         }
-        _ => "只输出 JSON：{\"message\":\"\",\"options\":[],\"sub_step\":\"\"}",
+        _ => "只输出 JSON：{\"message\":\"\",\"options\":[],\"sub_step\":\"\"}".to_string(),
     }
 }
 
@@ -540,6 +565,206 @@ fn fallback_pitch_options(slug: &str) -> Vec<String> {
     vec![draft]
 }
 
+/// 大纲阶段上下文：强制注入已确认的书名与简介，避免模型另起书名。
+fn outline_context(slug: &str, meta: &project::NovelMeta) -> String {
+    let mut parts = Vec::new();
+    let title = meta.title.trim();
+    if !title.is_empty() && !title.contains("未命名") {
+        parts.push(format!(
+            "本书书名：《{title}》。大纲与章节标题必须沿用此书名设定，禁止另起或改写书名。"
+        ));
+    }
+    let pitch = read_pitch_draft(slug);
+    if !pitch.is_empty() {
+        let excerpt: String = pitch.chars().take(1500).collect();
+        parts.push(format!("## 简介\n{excerpt}"));
+    }
+    parts.join("\n\n")
+}
+
+#[derive(Serialize)]
+struct ChaptersWrap<'a> {
+    chapters: &'a [project::ChapterEntry],
+}
+
+fn serialize_chapters(chapters: &[project::ChapterEntry]) -> anyhow::Result<String> {
+    Ok(serde_yaml::to_string(&ChaptersWrap { chapters })?)
+}
+
+fn strip_code_fence(s: &str) -> String {
+    let t = s.trim();
+    if let Some(rest) = t.strip_prefix("```") {
+        let body = rest.splitn(2, '\n').nth(1).unwrap_or("");
+        let body = body.strip_suffix("```").unwrap_or(body);
+        return body.trim().to_string();
+    }
+    t.to_string()
+}
+
+#[derive(Deserialize)]
+struct RawBatchChapter {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    volume: String,
+    #[serde(default)]
+    pov: String,
+    #[serde(default)]
+    premise: serde_yaml::Value,
+    #[serde(default)]
+    status: String,
+}
+
+#[derive(Deserialize)]
+struct RawBatchChapters {
+    #[serde(default)]
+    chapters: Vec<RawBatchChapter>,
+}
+
+fn yaml_value_to_text(v: &serde_yaml::Value) -> String {
+    match v {
+        serde_yaml::Value::String(s) => s.clone(),
+        serde_yaml::Value::Sequence(items) => items
+            .iter()
+            .map(yaml_value_to_text)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("；"),
+        serde_yaml::Value::Null => String::new(),
+        other => serde_yaml::to_string(other).unwrap_or_default().trim().to_string(),
+    }
+}
+
+/// 宽松解析一批章节：缺字段用默认值补齐，避免单字段缺失导致整批被丢弃。
+fn parse_chapter_batch(text: &str) -> anyhow::Result<Vec<project::ChapterEntry>> {
+    let stripped = strip_code_fence(text);
+    let yaml = match stripped.find("chapters:") {
+        Some(idx) => stripped[idx..].to_string(),
+        None => stripped,
+    };
+    let raw: RawBatchChapters = serde_yaml::from_str(&yaml)
+        .map_err(|e| anyhow::anyhow!("章节批次 YAML 解析失败: {e}"))?;
+    let chapters = raw
+        .chapters
+        .into_iter()
+        .filter(|c| !c.title.trim().is_empty() || !c.id.trim().is_empty())
+        .map(|c| project::ChapterEntry {
+            id: c.id.trim().to_string(),
+            title: c.title.trim().to_string(),
+            volume: c.volume.trim().to_string(),
+            pov: {
+                let p = c.pov.trim();
+                if p.is_empty() { "第三人称有限".to_string() } else { p.to_string() }
+            },
+            premise: yaml_value_to_text(&c.premise),
+            status: {
+                let s = c.status.trim();
+                if s.is_empty() { "planned".to_string() } else { s.to_string() }
+            },
+        })
+        .collect();
+    Ok(chapters)
+}
+
+/// 把已序号化的章表重排：ch01..chNN，保证 id 唯一、顺序正确。
+fn reindex_chapters(chapters: &mut [project::ChapterEntry]) {
+    let width = chapters.len().to_string().len().max(2);
+    for (i, ch) in chapters.iter_mut().enumerate() {
+        ch.id = format!("ch{:0width$}", i + 1, width = width);
+        if ch.status.trim().is_empty() {
+            ch.status = "planned".to_string();
+        }
+        if ch.pov.trim().is_empty() {
+            ch.pov = "第三人称有限".to_string();
+        }
+    }
+}
+
+/// 分批续写章表，直到达到目标章数，绕开单次 max_tokens 截断。
+async fn expand_chapters_to_target(
+    cfg: &crate::config::LlmConfig,
+    profile: &crate::config::Profile,
+    provider: &crate::config::Provider,
+    acts_outline: &str,
+    seed_yaml: &str,
+    target: usize,
+) -> anyhow::Result<String> {
+    const BATCH: usize = 30;
+    const MAX_ROUNDS: usize = 24;
+    let target = target.min(600);
+
+    let mut chapters: Vec<project::ChapterEntry> =
+        project::parse_chapters_yaml(seed_yaml).unwrap_or_default();
+
+    let mut rounds = 0;
+    while chapters.len() < target && rounds < MAX_ROUNDS {
+        rounds += 1;
+        let have = chapters.len();
+        let want_to = (have + BATCH).min(target);
+        let tail: String = chapters
+            .iter()
+            .rev()
+            .take(8)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .map(|c| format!("- [{}] {} {}", c.volume, c.id, c.title))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let prompt = format!(
+            "你在为长篇小说续写章节列表（章表）。\n\
+             目标全书共 {target} 章，目前已有 {have} 章。\n\
+             请只输出第 {start} 到 {end} 章（本批 {count} 章）的 YAML，禁止重复已有章节。\n\
+             必须输出 `chapters:` 列表，每项字段：id、title、volume、pov、premise(一句话)、status: planned。\n\
+             volume 必须属于下方大纲中的分卷，章节顺序与剧情推进一致。\n\
+             只输出 YAML，不要代码围栏，不要解释。\n\n\
+             ## 全书大纲（含分卷）\n{acts}\n\n## 已有章节结尾片段\n{tail}",
+            start = have + 1,
+            end = want_to,
+            count = want_to - have,
+            acts = acts_outline.chars().take(4500).collect::<String>(),
+        );
+        let res = llm::chat_for_profile(
+            cfg,
+            profile,
+            provider,
+            vec![
+                ChatMessage {
+                    role: "system".to_string(),
+                    content: "你是小说章节规划助手，只输出合法 YAML 的 chapters 列表。".to_string(),
+                },
+                ChatMessage {
+                    role: "user".to_string(),
+                    content: prompt,
+                },
+            ],
+        )
+        .await?;
+        let batch = match parse_chapter_batch(&res.content) {
+            Ok(b) => b,
+            Err(_) => break, // 本批解析失败，停止扩写，保留已有结果
+        };
+        let before = chapters.len();
+        for ch in batch {
+            chapters.push(ch);
+            if chapters.len() >= target {
+                break;
+            }
+        }
+        if chapters.len() == before {
+            break; // 没有进展，避免死循环
+        }
+    }
+
+    if chapters.is_empty() {
+        anyhow::bail!("章表扩写失败：未能生成任何章节，请重试");
+    }
+    reindex_chapters(&mut chapters);
+    serialize_chapters(&chapters)
+}
+
 pub async fn workflow_chat<F>(
     cfg: &crate::config::LlmConfig,
     slug: &str,
@@ -577,11 +802,17 @@ where
         session.last_options = vec![];
         session.history.push(WorkflowTurn {
             role: "引路人".to_string(),
-            content: "已记下书名，下一步可继续聊或小酌一杯生成简介候选。".to_string(),
+            content: format!(
+                "已记下书名《{}》，下一步可继续聊或小酌一杯生成简介候选。",
+                session.selected_title
+            ),
         });
         save_session(slug, step, &session)?;
         return Ok(WorkflowChatResponse {
-            message: "已记下书名，下一步可继续聊或小酌一杯生成简介候选。".to_string(),
+            message: format!(
+                "已记下书名《{}》，下一步可继续聊或小酌一杯生成简介候选。",
+                session.selected_title
+            ),
             options: vec![],
             sub_step: "pitch".to_string(),
             artifact: None,
@@ -653,9 +884,13 @@ where
     let system = workflow_system(slug, step)?;
     let transcript = format_history(&session.history);
     let (profile, provider) = crate::config::resolve_profile(cfg, "novel-intake")?;
-    let instruction = step_instruction(step, &sub_step);
+    let meta = project::get_meta(slug)?;
+    let target_chapters = meta.target_chapters.max(1) as usize;
+    let instruction = step_instruction(step, &sub_step, &session.selected_title, target_chapters);
     let intake_ctx = if step == "title_pitch" {
         intake_context_for_workflow(slug)
+    } else if step == "outline" {
+        outline_context(slug, &meta)
     } else {
         String::new()
     };
@@ -751,6 +986,60 @@ where
         }
     }
 
+    if step == "outline" {
+        // 大纲那轮只生成 acts.md（小 JSON，避免章表过长被截断）。
+        // 章节单独按分卷分批生成。
+        // 触发重编卷章的条件：
+        //   1) 本轮模型(重)写了大纲且内容与已存大纲不同（重写大纲 → 重编卷章）；
+        //   2) 或现有章表数量不足目标（首次/未生成完整）。
+        let prev_acts = project::read_text_file(slug, "outline/acts.md").unwrap_or_default();
+        let new_acts = parsed.artifact.as_deref().map(|a| a.trim().to_string());
+        let acts_outline = match new_acts.as_deref() {
+            Some(a) if !a.is_empty() => a.to_string(),
+            _ => prev_acts.clone(),
+        };
+        let existing = project::read_text_file(slug, "outline/chapters.yaml").unwrap_or_default();
+        let existing_count = project::parse_chapters_yaml(&existing)
+            .map(|c| c.len())
+            .unwrap_or(0);
+        let outline_changed = new_acts
+            .as_deref()
+            .map(|a| !a.is_empty() && a != prev_acts.trim())
+            .unwrap_or(false);
+        let need_generate =
+            (outline_changed || existing_count < target_chapters) && acts_outline.len() >= 80;
+        if need_generate {
+            // 通知前端：大纲已写完，进入“生成章节”阶段。
+            on_chunk(PHASE_MARK_CHAPTERS);
+            // 大纲被重写时归档旧章表并从零重编；仅补足时以现有章表为种子。
+            let seed: &str = if outline_changed {
+                if existing_count > 0 {
+                    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+                    let _ = project::write_text_file(
+                        slug,
+                        &format!("outline/archive/chapters-{stamp}.yaml"),
+                        &existing,
+                    );
+                }
+                ""
+            } else {
+                &existing
+            };
+            let expanded = expand_chapters_to_target(
+                cfg,
+                profile,
+                provider,
+                &acts_outline,
+                seed,
+                target_chapters,
+            )
+            .await?;
+            project::save_chapters_yaml(slug, &expanded)?;
+        }
+        // chapters 已直接落盘，避免 apply_artifact 再次写入。
+        parsed.chapters_artifact = None;
+    }
+
     apply_artifact(
         slug,
         step,
@@ -802,6 +1091,62 @@ pub fn apply_title_pitch(slug: &str, title: &str, pitch: &str) -> anyhow::Result
     workflow::set_phase_checked(slug, "outline")
 }
 
+/// 进入写作前确保章表达到目标章数；不足则分批补足（绕开单次 max_tokens 截断）。
+pub async fn ensure_chapters_meet_target(
+    cfg: &crate::config::LlmConfig,
+    slug: &str,
+) -> anyhow::Result<usize> {
+    let target = project::get_meta(slug)?.target_chapters.max(1) as usize;
+    let seed = project::read_text_file(slug, "outline/chapters.yaml").unwrap_or_default();
+    let count = project::parse_chapters_yaml(&seed).map(|c| c.len()).unwrap_or(0);
+    if count >= target {
+        return Ok(count);
+    }
+    let acts = project::read_text_file(slug, "outline/acts.md").unwrap_or_default();
+    if acts.trim().len() < 80 {
+        anyhow::bail!("大纲太短，无法补足章表，请先完善大纲");
+    }
+    let (profile, provider) = crate::config::resolve_profile(cfg, "novel-architect")?;
+    let expanded = expand_chapters_to_target(cfg, profile, provider, &acts, &seed, target).await?;
+    project::save_chapters_yaml(slug, &expanded)?;
+    Ok(project::parse_chapters_yaml(&expanded).map(|c| c.len()).unwrap_or(0))
+}
+
+/// 结构重编：归档当前章表与已写正文，再基于大纲重新生成全新章节目录。
+pub async fn regenerate_chapter_structure(
+    cfg: &crate::config::LlmConfig,
+    slug: &str,
+) -> anyhow::Result<usize> {
+    let acts = project::read_text_file(slug, "outline/acts.md").unwrap_or_default();
+    if acts.trim().len() < 80 {
+        anyhow::bail!("大纲为空或过短，无法重新生成目录，请先完善大纲");
+    }
+
+    // 1) 归档当前章表（保留旧目录，便于回溯）
+    let current = project::read_text_file(slug, "outline/chapters.yaml").unwrap_or_default();
+    let has_current = project::parse_chapters_yaml(&current)
+        .map(|c| !c.is_empty())
+        .unwrap_or(false);
+    if has_current {
+        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+        project::write_text_file(
+            slug,
+            &format!("outline/archive/chapters-{stamp}.yaml"),
+            &current,
+        )?;
+    }
+
+    // 2) 将已写正文归档为各章 v1（不丢失已有创作）
+    project::snapshot_latest_drafts_as_v1(slug)?;
+
+    // 3) 从零分批生成全新目录
+    let target = project::get_meta(slug)?.target_chapters.max(1) as usize;
+    let (profile, provider) = crate::config::resolve_profile(cfg, "novel-architect")?;
+    let fresh = expand_chapters_to_target(cfg, profile, provider, &acts, "", target).await?;
+    project::save_chapters_yaml(slug, &fresh)?;
+    Ok(project::parse_chapters_yaml(&fresh).map(|c| c.len()).unwrap_or(0))
+}
+
 pub fn confirm_outline(slug: &str) -> anyhow::Result<project::NovelMeta> {
     let acts = project::read_text_file(slug, "outline/acts.md")?;
     if acts.trim().len() < 80 {
@@ -812,16 +1157,10 @@ pub fn confirm_outline(slug: &str) -> anyhow::Result<project::NovelMeta> {
     if chapters.is_empty() {
         anyhow::bail!("大纲阶段尚未生成可用章表，请继续让引路人补全卷章划分");
     }
-    workflow::set_phase_checked(slug, "drafting")
-}
-
-pub fn confirm_structure(slug: &str) -> anyhow::Result<project::NovelMeta> {
-    let path = project::novel_root(slug).join("outline").join("chapters.yaml");
-    if !path.exists() {
-        anyhow::bail!("尚无章节划分文件");
+    // 数量不强制等于目标（单次模型可能给不满）；仅要求结构正确：必须分卷。
+    if chapters.iter().any(|c| c.volume.trim().is_empty()) {
+        anyhow::bail!("章表存在未分卷章节，请让引路人按大纲分卷补齐后再开始梦游");
     }
-    let text = fs::read_to_string(&path)?;
-    project::parse_chapters_yaml(&text)?;
     workflow::set_phase_checked(slug, "drafting")
 }
 

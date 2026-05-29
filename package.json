@@ -14,7 +14,8 @@
     "tauri:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 tauri-dev",
     "tauri:build": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 tauri-build",
     "guides:portraits": "node scripts/generate-guide-portraits.mjs",
-    "scenes:backgrounds": "node scripts/generate-scene-backgrounds.mjs"
+    "scenes:backgrounds": "node scripts/generate-scene-backgrounds.mjs",
+    "icon:app": "node scripts/generate-app-icon.mjs --force && tauri icon src-tauri/icons/app-icon-source.png"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.4.0",

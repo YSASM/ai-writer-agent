@@ -27,6 +27,8 @@ import type {
 
 export const api = {
   logErrorMessage: (message: string) => invoke("log_error_message", { message }),
+  logAction: (kind: string, detail: string) =>
+    invoke("log_action", { kind, detail }),
   getDataRootInfo: () => invoke<DataRootInfo>("get_data_root_info"),
   setDataRoot: (path: string) => invoke<DataRootInfo>("set_data_root", { path }),
   listNovels: () => invoke<string[]>("list_novels"),
@@ -42,6 +44,8 @@ export const api = {
     invoke<ChapterEntry[]>("list_chapters", { slug }),
   listChapterDrafts: (slug: string) =>
     invoke<DraftFileEntry[]>("list_chapter_drafts", { slug }),
+  listChapterVersions: (slug: string, chapterId: string) =>
+    invoke<DraftFileEntry[]>("list_chapter_versions", { slug, chapterId }),
   getWorkflowSession: (slug: string, step: string, defaultSubStep: string) =>
     invoke<WorkflowSession>("get_workflow_session", {
       slug,
@@ -56,6 +60,8 @@ export const api = {
   getTaskState: (slug: string) => invoke<TaskState>("get_task_state", { slug }),
   readChapterPreview: (slug: string, chapterId: string) =>
     invoke<string>("read_chapter_preview", { slug, chapterId }),
+  readChapterVersion: (slug: string, chapterId: string, version: number) =>
+    invoke<string>("read_chapter_version", { slug, chapterId, version }),
   writeDraft: (slug: string, chapterId: string, content: string) =>
     invoke<{ filename: string }>("write_draft", {
       req: { slug, chapter_id: chapterId, content },
@@ -69,6 +75,17 @@ export const api = {
     invoke("update_chapter_meta", {
       req: { slug, chapter_id: chapterId, title, premise },
     }),
+  updateNovelMeta: (
+    slug: string,
+    opts: { title?: string; pitch?: string },
+  ) =>
+    invoke<NovelMeta>("update_novel_meta", {
+      req: { slug, title: opts.title, pitch: opts.pitch },
+    }),
+  deleteChapterVersion: (slug: string, chapterId: string, version: number) =>
+    invoke("delete_chapter_version", { slug, chapterId, version }),
+  rollbackToOutline: (slug: string) =>
+    invoke<NovelMeta>("rollback_to_outline", { slug }),
   exportNovel: (slug: string) => invoke<string>("export_novel", { slug }),
   getContinuityReview: (slug: string, chapterId: string) =>
     invoke<ContinuityReview | null>("get_continuity_review", { slug, chapterId }),
@@ -218,8 +235,8 @@ export const api = {
     }),
   confirmOutline: (slug: string) =>
     invoke<NovelMeta>("confirm_outline", { slug }),
-  confirmStructure: (slug: string) =>
-    invoke<NovelMeta>("confirm_structure", { slug }),
+  regenerateChapterStructure: (slug: string) =>
+    invoke<number>("regenerate_chapter_structure", { slug }),
   autoDraftChapter: (slug: string, chapterId?: string, stream = true) =>
     invoke<AutoDraftResult>("auto_draft_chapter", {
       slug,

@@ -561,6 +561,11 @@ pub async fn synthesize_settings(
                 pitch_confirmed（bool：对话中用户是否已明确给出定稿简介）,\n\
                 confirmed_title（若 title_confirmed 为 true）,\n\
                 confirmed_pitch（若 pitch_confirmed 为 true）\n\n\
+                篇幅提取（重要）：若对话中用户已谈到篇幅/体量（如总章数、总字数、是长篇/短篇、连载规模等），\n\
+                必须据此推算并填写 target_chapters（总章数，整数）与 words_per_chapter（每章约字数，整数），\n\
+                不要忽略用户已表达的篇幅意图，也不要随意套用默认值；\n\
+                例如用户说“写 150 章”则 target_chapters=150，说“百万字长篇”则按合理每章字数推算总章数。\n\
+                仅当对话完全没有任何篇幅信息时，才用 target_chapters=30、words_per_chapter=3000 作为兜底。\n\n\
                 slug 规则：小写英文或拼音连字符 ≤48 字符。\n\n\
                 对话记录：\n{transcript}"
             ),
@@ -568,12 +573,74 @@ pub async fn synthesize_settings(
     ];
 
     let res = llm::chat_for_profile(cfg, profile, provider, messages).await?;
-    let mut settings: IntakeSettings = serde_json::from_str(extract_json_block(&res.content))?;
+    let raw: RawIntakeSettings = serde_json::from_str(extract_json_block(&res.content))
+        .map_err(|e| anyhow::anyhow!("设定 JSON 解析失败: {e}"))?;
+    let mut settings = raw.into_settings();
     settings.slug = project::slugify(&settings.slug);
     if settings.slug.is_empty() {
         settings.slug = project::slugify(&settings.working_title);
     }
     Ok(settings)
+}
+
+/// 宽松解析 AI 返回的设定：字符串/数字字段允许 null 或缺失，统一回落默认值。
+#[derive(Debug, Default, Deserialize)]
+struct RawIntakeSettings {
+    #[serde(default)]
+    working_title: Option<String>,
+    #[serde(default)]
+    slug: Option<String>,
+    #[serde(default)]
+    genre: Option<String>,
+    #[serde(default)]
+    pov: Option<String>,
+    #[serde(default)]
+    tone: Option<String>,
+    #[serde(default)]
+    target_chapters: Option<u32>,
+    #[serde(default)]
+    words_per_chapter: Option<u32>,
+    #[serde(default)]
+    pitch_draft: Option<String>,
+    #[serde(default)]
+    author_note: Option<String>,
+    #[serde(default)]
+    world_md: Option<String>,
+    #[serde(default)]
+    characters_md: Option<String>,
+    #[serde(default)]
+    story_notes: Option<String>,
+    #[serde(default)]
+    title_confirmed: Option<bool>,
+    #[serde(default)]
+    pitch_confirmed: Option<bool>,
+    #[serde(default)]
+    confirmed_title: Option<String>,
+    #[serde(default)]
+    confirmed_pitch: Option<String>,
+}
+
+impl RawIntakeSettings {
+    fn into_settings(self) -> IntakeSettings {
+        IntakeSettings {
+            working_title: self.working_title.unwrap_or_default(),
+            slug: self.slug.unwrap_or_default(),
+            genre: self.genre.unwrap_or_default(),
+            pov: self.pov.unwrap_or_else(|| "第三人称有限".to_string()),
+            tone: self.tone.unwrap_or_default(),
+            target_chapters: self.target_chapters.unwrap_or(30),
+            words_per_chapter: self.words_per_chapter.unwrap_or(3000),
+            pitch_draft: self.pitch_draft.unwrap_or_default(),
+            author_note: self.author_note.unwrap_or_default(),
+            world_md: self.world_md.unwrap_or_default(),
+            characters_md: self.characters_md.unwrap_or_default(),
+            story_notes: self.story_notes.unwrap_or_default(),
+            title_confirmed: self.title_confirmed.unwrap_or(false),
+            pitch_confirmed: self.pitch_confirmed.unwrap_or(false),
+            confirmed_title: self.confirmed_title.unwrap_or_default(),
+            confirmed_pitch: self.confirmed_pitch.unwrap_or_default(),
+        }
+    }
 }
 
 pub async fn evaluate_intake_readiness(

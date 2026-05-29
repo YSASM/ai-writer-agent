@@ -17,15 +17,15 @@
 
 ### P0（当前迭代）
 
-- [ ] `commands.rs` 增加统一错误包装，减少散落 `map_err(|e| e.to_string())`
-- [ ] 后端命令错误默认写 `.awa/logs`（含 command 名称与上下文）
-- [ ] 梦游/浅眠/短暂清醒端到端回归脚本（覆盖流中断、重试、字数提示）
-- [ ] 日志策略增强：在总量清理外补充按日/按文件数上限策略
+- [x] `commands.rs` 增加统一错误包装，减少散落 `map_err(|e| e.to_string())`
+- [x] 后端命令错误默认写 `.awa/logs`（含 command 名称与上下文）
+- [x] 梦游/浅眠/短暂清醒端到端回归脚本（覆盖流中断、重试、字数提示）
+- [x] 日志策略增强：在总量清理外补充按日/按文件数上限策略
 
 ### P1（下个迭代）
 
 - [ ] 设置页新增日志入口：打开日志目录、导出日志包
-- [ ] 清理废弃 workflow 阶段与命令暴露（移除/隐藏 `confirm_structure`）
+- [x] 清理废弃 workflow 阶段与命令暴露（移除 `confirm_structure` 前后端暴露）
 - [ ] 按钮/tooltip 文案统一审校一轮（动作语义一致）
 
 ## Backlog — 已实现能力（摘录）
@@ -77,6 +77,36 @@
 - 前端移除 `error` 状态文本兜底，统一只走 toast
 - `toast.error` 自动调用后端 `log_error_message`，错误落 `.awa/logs`
 - 新增命令 `log_error_message`，用于前端错误上报到 Rust 日志
+
+### 2026-05-29（续）— 主链路命令错误封装
+
+- `commands.rs` 新增 `command_error(command, err)`：返回错误前写入后端日志并带 command 名称
+- 已覆盖主流程命令：`intake_*`、`finalize_settings_chat`、`workflow_chat`、`auto_draft_*`、`apply_title_pitch`、`confirm_outline`
+- 移除 `confirm_structure` 的前后端命令暴露（`lib.rs` / `api.ts` / `novel_flow`）
+
+### 2026-05-29（续）— 全量命令错误封装
+
+- `commands.rs` 中残留 `map_err(|e| e.to_string())` 已清零（全量改为 `command_error`）
+- 项目/章节/配置/模型/聊天/审校/文件夹等命令均改为“带 command 标签写日志后返回错误”
+
+### 2026-05-29（续）— 日志淘汰策略增强
+
+- `app_log` 增加按时间淘汰：默认删除 14 天前日志
+- 增加按文件数上限淘汰：超过 60 个日志时清理到 45 个以内
+- 保留原有按总容量淘汰：超过 80MB 时继续清理到 60MB 以下
+
+### 2026-05-29（续）— 起草链路回归脚本
+
+- 新增 `scripts/drafting-regression.ps1`：支持 `preflight/checklist/all` 三种模式
+- 覆盖“浅眠 / 梦游 / 短暂清醒”核心链路的回归步骤与验收预期
+- `scripts/dev.ps1` 新增 `drafting-regression` 入口；README 补充命令说明
+
+### 2026-05-29（续）— 写作回退与版本管理
+
+- 新增 `rollback_to_outline`：写作阶段可回退到大纲阶段重写
+- 回退时对已写章节执行 `snapshot_latest_drafts_as_v1`（若 `v1` 不存在则补齐）
+- 新增稿本版本命令：`list_chapter_versions` / `read_chapter_version` / `delete_chapter_version`
+- 写作编辑器新增版本切换与删除功能（按章节）
 
 ### 2026-05-29 — 运行日志落盘与清理
 

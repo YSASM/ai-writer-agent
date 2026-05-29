@@ -366,7 +366,7 @@ export default function IntakePage() {
                   <pre>{pending}</pre>
                 </div>
               )}
-              {questionRetry && !busy && !pending && phase === "chat" && followLatest && (
+              {questionRetry && !busy && !pending && phase === "chat" && (
                 <GuideBrainOverloadRetry
                   guideName={guideName}
                   onRetry={() => retryQuestionGen()}

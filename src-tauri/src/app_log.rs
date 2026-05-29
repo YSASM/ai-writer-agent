@@ -13,6 +13,9 @@ use crate::paths;
 const LOG_DIR_NAME: &str = "logs";
 const LOG_TOTAL_MAX_BYTES: u64 = 80 * 1024 * 1024;
 const LOG_TOTAL_TARGET_BYTES: u64 = 60 * 1024 * 1024;
+const LOG_MAX_FILES: usize = 60;
+const LOG_TARGET_FILES: usize = 45;
+const LOG_MAX_AGE_DAYS: u64 = 14;
 
 static LOG_GUARD: OnceLock<WorkerGuard> = OnceLock::new();
 static ACTIVE_LOG_FILE: OnceLock<PathBuf> = OnceLock::new();
@@ -57,6 +60,10 @@ pub fn log_error(message: &str) {
     tracing::error!("{message}");
 }
 
+pub fn log_action(kind: &str, detail: &str) {
+    tracing::info!("[action:{kind}] {detail}");
+}
+
 fn cleanup_old_logs(logs_dir: &Path) -> anyhow::Result<()> {
     let mut entries: Vec<(PathBuf, std::time::SystemTime, u64)> = Vec::new();
     for entry in fs::read_dir(logs_dir)? {
@@ -72,20 +79,55 @@ fn cleanup_old_logs(logs_dir: &Path) -> anyhow::Result<()> {
         let modified = meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH);
         entries.push((path, modified, meta.len()));
     }
-    let mut total: u64 = entries.iter().map(|(_, _, len)| *len).sum();
-    if total <= LOG_TOTAL_MAX_BYTES {
+    entries.sort_by_key(|(_, modified, _)| *modified);
+
+    // First pass: always delete expired logs by age.
+    let now = std::time::SystemTime::now();
+    for (path, modified, _) in &entries {
+        if is_expired(*modified, now) {
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    // Re-scan after age cleanup, then enforce both count and size limits.
+    let mut kept: Vec<(PathBuf, std::time::SystemTime, u64)> = Vec::new();
+    for entry in fs::read_dir(logs_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if path.extension().and_then(|s| s.to_str()) != Some("log") {
+            continue;
+        }
+        let meta = entry.metadata()?;
+        let modified = meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        kept.push((path, modified, meta.len()));
+    }
+    kept.sort_by_key(|(_, modified, _)| *modified);
+
+    let mut total: u64 = kept.iter().map(|(_, _, len)| *len).sum();
+    let mut count = kept.len();
+    if total <= LOG_TOTAL_MAX_BYTES && count <= LOG_MAX_FILES {
         return Ok(());
     }
-    entries.sort_by_key(|(_, modified, _)| *modified);
-    for (path, _, len) in entries {
-        if total <= LOG_TOTAL_TARGET_BYTES {
+    for (path, _, len) in kept {
+        if total <= LOG_TOTAL_TARGET_BYTES && count <= LOG_TARGET_FILES {
             break;
         }
         if fs::remove_file(&path).is_ok() {
             total = total.saturating_sub(len);
+            count = count.saturating_sub(1);
         }
     }
     Ok(())
+}
+
+fn is_expired(modified: std::time::SystemTime, now: std::time::SystemTime) -> bool {
+    let Ok(age) = now.duration_since(modified) else {
+        return false;
+    };
+    age >= std::time::Duration::from_secs(60 * 60 * 24 * LOG_MAX_AGE_DAYS)
 }
 
 fn install_panic_hook() {

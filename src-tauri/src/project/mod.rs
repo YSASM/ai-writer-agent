@@ -344,6 +344,80 @@ pub fn list_chapter_drafts(slug: &str) -> anyhow::Result<Vec<DraftFileEntry>> {
     Ok(out)
 }
 
+pub fn list_chapter_versions(slug: &str, chapter_id: &str) -> anyhow::Result<Vec<DraftFileEntry>> {
+    let dir = novel_root(slug).join("drafts").join(chapter_id);
+    if !dir.exists() {
+        return Ok(vec![]);
+    }
+    let mut out = Vec::new();
+    for file in fs::read_dir(&dir)? {
+        let file = file?;
+        if !file.file_type()?.is_file() {
+            continue;
+        }
+        let name = file.file_name().to_string_lossy().to_string();
+        if let Some(rest) = name.strip_prefix('v').and_then(|s| s.strip_suffix(".md")) {
+            if let Ok(version) = rest.parse::<u32>() {
+                out.push(DraftFileEntry {
+                    chapter_id: chapter_id.to_string(),
+                    filename: name,
+                    version,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.version.cmp(&b.version));
+    Ok(out)
+}
+
+pub fn read_chapter_version(slug: &str, chapter_id: &str, version: u32) -> anyhow::Result<String> {
+    if version == 0 {
+        anyhow::bail!("version 必须 >= 1");
+    }
+    let rel = format!("drafts/{chapter_id}/v{version}.md");
+    let path = novel_root(slug).join(&rel);
+    if !path.exists() {
+        anyhow::bail!("未找到稿本版本: {chapter_id}/v{version}.md");
+    }
+    read_text_file(slug, &rel)
+}
+
+pub fn delete_chapter_version(slug: &str, chapter_id: &str, version: u32) -> anyhow::Result<()> {
+    if version == 0 {
+        anyhow::bail!("version 必须 >= 1");
+    }
+    let rel = format!("drafts/{chapter_id}/v{version}.md");
+    let path = novel_root(slug).join(&rel);
+    if !path.exists() {
+        anyhow::bail!("未找到稿本版本: {chapter_id}/v{version}.md");
+    }
+    fs::remove_file(path)?;
+    let still_has = !list_chapter_versions(slug, chapter_id)?.is_empty();
+    if !still_has {
+        let _ = update_chapter_status(slug, chapter_id, "planned");
+    }
+    Ok(())
+}
+
+pub fn snapshot_latest_drafts_as_v1(slug: &str) -> anyhow::Result<()> {
+    let chapters = list_chapters(slug)?;
+    for ch in chapters {
+        let dir = novel_root(slug).join("drafts").join(&ch.id);
+        if !dir.exists() {
+            continue;
+        }
+        let v1_path = dir.join("v1.md");
+        if v1_path.exists() {
+            continue;
+        }
+        if let Some((_, latest_path)) = latest_draft_file(slug, &ch.id)? {
+            let content = fs::read_to_string(latest_path)?;
+            fs::write(v1_path, content)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn read_text_file(slug: &str, relative: &str) -> anyhow::Result<String> {
     let path = novel_root(slug).join(relative);
     if !path.exists() {
@@ -450,6 +524,12 @@ pub fn chapter_has_content(slug: &str, chapter_id: &str) -> anyhow::Result<bool>
 }
 
 pub fn latest_draft(slug: &str, chapter_id: &str) -> anyhow::Result<Option<String>> {
+    Ok(latest_draft_file(slug, chapter_id)?
+        .map(|(_, p)| fs::read_to_string(p))
+        .transpose()?)
+}
+
+fn latest_draft_file(slug: &str, chapter_id: &str) -> anyhow::Result<Option<(u32, PathBuf)>> {
     let dir = novel_root(slug).join("drafts").join(chapter_id);
     if !dir.exists() {
         return Ok(None);
@@ -466,7 +546,7 @@ pub fn latest_draft(slug: &str, chapter_id: &str) -> anyhow::Result<Option<Strin
             }
         }
     }
-    Ok(best.map(|(_, p)| fs::read_to_string(p)).transpose()?)
+    Ok(best)
 }
 
 pub fn export_full(slug: &str) -> anyhow::Result<String> {

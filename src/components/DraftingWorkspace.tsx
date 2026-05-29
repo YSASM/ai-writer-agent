@@ -40,11 +40,18 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
   const [queue, setQueue] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
+  const [autoMode, setAutoMode] = useState<"single" | "all" | "targets" | null>(
+    null,
+  );
+  const [stopRequested, setStopRequested] = useState(false);
+  const [restructuring, setRestructuring] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [editContent, setEditContent] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedChapter, setSelectedChapter] = useState<string>();
+  const [chapterVersions, setChapterVersions] = useState<DraftFileEntry[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   const [continuityTick, setContinuityTick] = useState(0);
   const [taskState, setTaskState] = useState<TaskState | null>(null);
   const [phaseSuggestion, setPhaseSuggestion] = useState<string | null>(null);
@@ -71,6 +78,7 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
   const busyRef = useRef(false);
   const followLatestRef = useRef(true);
   const logScrollRef = useRef<HTMLDivElement | null>(null);
+  const stopAfterCurrentRef = useRef(false);
 
   const finishStream = useCallback(() => {
     if (requestGen.current === streamGen.current) {
@@ -146,9 +154,36 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
     return () => clearInterval(timer);
   }, [busy, autoRunning, loadTaskState]);
 
+  useEffect(() => {
+    void api
+      .logAction(
+        "editor",
+        `编辑器视图状态变化 editingId=${editingId ?? "null"} editContent长度=${editContent.length}`,
+      )
+      .catch(() => void 0);
+  }, [editingId, editContent]);
+
+  // 必须在任何条件 return 之前调用，避免编辑器视图与列表视图的 Hook 数量不一致。
+  const draftChapterIds = useMemo(
+    () => new Set(draftFiles.map((f) => f.chapter_id)),
+    [draftFiles],
+  );
+
   async function openEditor(chapterId: string) {
+    void api
+      .logAction(
+        "editor",
+        `openEditor 调用 chapter=${chapterId} busy=${busy} autoRunning=${autoRunning}`,
+      )
+      .catch(() => void 0);
     if (busy || autoRunning) {
-      toast.info("当前正在生成内容，请先点击「短暂清醒」再进入编辑");
+      void api
+        .logAction(
+          "editor",
+          `openEditor 被拦截 chapter=${chapterId}（busy=${busy} autoRunning=${autoRunning}）`,
+        )
+        .catch(() => void 0);
+      toast.info("当前正在生成内容，请先点击「梦中惊醒」再进入编辑");
       return;
     }
     const chapter = chapters.find((c) => c.id === chapterId);
@@ -160,11 +195,30 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
     setEditContent(fallback);
     setEditingId(chapterId);
     setSelectedChapter(chapterId);
+    setSelectedVersion(null);
+    void api
+      .logAction("editor", `openEditor 设置 editingId=${chapterId}，已套用模板，开始读取内容`)
+      .catch(() => void 0);
     try {
-      const text = await api.readChapterPreview(slug, chapterId);
+      const [text, versions] = await Promise.all([
+        api.readChapterPreview(slug, chapterId),
+        api.listChapterVersions(slug, chapterId),
+      ]);
+      void api
+        .logAction(
+          "editor",
+          `openEditor 读取完成 chapter=${chapterId} 正文长度=${text.length} 去空白长度=${text.trim().length} 版本数=${versions.length} openGen匹配=${editorOpenGen.current === openGen}`,
+        )
+        .catch(() => void 0);
       if (editorOpenGen.current !== openGen) return;
       setEditContent(text.trim() ? text : fallback);
+      setChapterVersions(versions);
+      const latest = versions[versions.length - 1];
+      setSelectedVersion(latest ? latest.version : null);
     } catch (err) {
+      void api
+        .logAction("editor", `openEditor 读取失败 chapter=${chapterId} err=${String(err)}`)
+        .catch(() => void 0);
       if (editorOpenGen.current !== openGen) return;
       toast.error(`章节读取失败，已使用模板打开：${String(err)}`);
     }
@@ -175,13 +229,55 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
     setSaving(true);
     try {
       await api.updateChapterMeta(slug, editingId, editingTitle);
-      await api.writeDraft(slug, editingId, editContent);
+      const saved = await api.writeDraft(slug, editingId, editContent);
+      const versions = await api.listChapterVersions(slug, editingId);
+      setChapterVersions(versions);
+      const matched = saved.filename.match(/^v(\d+)\.md$/);
+      setSelectedVersion(matched ? Number(matched[1]) : versions[versions.length - 1]?.version ?? null);
       refreshSidebar();
       setEditingId(null);
     } catch (err) {
       toast.error(String(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function loadVersion(version: number) {
+    if (!editingId) return;
+    try {
+      const text = await api.readChapterVersion(slug, editingId, version);
+      setEditContent(text);
+      setSelectedVersion(version);
+      toast.info(`已切换到 v${version}`);
+    } catch (err) {
+      toast.error(String(err));
+    }
+  }
+
+  async function deleteVersion(version: number) {
+    if (!editingId) return;
+    if (!window.confirm(`确定删除 ${editingId}/v${version}.md 吗？`)) {
+      return;
+    }
+    try {
+      await api.deleteChapterVersion(slug, editingId, version);
+      const versions = await api.listChapterVersions(slug, editingId);
+      setChapterVersions(versions);
+      if (versions.length > 0) {
+        const latest = versions[versions.length - 1].version;
+        await loadVersion(latest);
+      } else {
+        const chapter = chapters.find((c) => c.id === editingId);
+        setEditContent(
+          `# ${chapter?.title || editingId}\n\n（当前暂无正文，可在此继续编写）\n\n## 本章要点\n${chapter?.premise || "待补充"}\n`,
+        );
+        setSelectedVersion(null);
+      }
+      refreshSidebar();
+      toast.success(`已删除 v${version}`);
+    } catch (err) {
+      toast.error(String(err));
     }
   }
 
@@ -242,14 +338,15 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
   }
 
   useEffect(() => {
-    if (busy || queue.length === 0) return;
+    // 自动起草进行时，排队消息先等待，待空闲再依次处理。
+    if (busy || autoRunning || queue.length === 0) return;
     const [head, ...rest] = queue;
     setQueue(rest);
     void processMessage(head, false).then(() => {
       if (rest.length > 0) setQueue(rest);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, queue.length]);
+  }, [busy, autoRunning, queue.length]);
 
   async function send(e: FormEvent, interrupt = false) {
     e.preventDefault();
@@ -263,7 +360,7 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
     const targets = extractChapterTargets(text);
     const chapterFromText = targets.length > 0 ? targets[0] : undefined;
     if (chapterFromText) setSelectedChapter(chapterFromText);
-    if (busy && !interrupt) {
+    if ((busy || autoRunning) && !interrupt) {
       setQueue((q) => [...q, text]);
       setLogs((l) => [...l, { role: "系统", content: `已加入队列：${text}` }]);
       return;
@@ -319,6 +416,24 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
     return [...byId];
   }
 
+  function parseBookTitleCommand(text: string): string | null {
+    if (!text.includes("书名")) return null;
+    const m = text.match(
+      /书名.{0,6}(?:改为|改成|改作|叫|设为|换成)\s*[「“"《]?(.*?)[」”"》]?\s*$/,
+    );
+    const title = m?.[1]?.trim() ?? "";
+    return title || null;
+  }
+
+  function parsePitchCommand(text: string): string | null {
+    if (!text.includes("简介")) return null;
+    const m = text.match(
+      /简介.{0,6}(?:改为|改成|改作|改写为|写成|设为|换成)?\s*[:：]?\s*([\s\S]+)$/,
+    );
+    const pitch = m?.[1]?.trim() ?? "";
+    return pitch.length >= 4 ? pitch : null;
+  }
+
   function parseRenameCommand(text: string): { chapterId: string; title: string } | null {
     const chapterTargets = extractChapterTargets(text);
     const chapterId = chapterTargets[0] ?? selectedChapter;
@@ -334,6 +449,9 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
   async function runAutoDraftTargets(ids: string[]) {
     if (ids.length === 0) return;
     setAutoRunning(true);
+    setAutoMode("targets");
+    setStopRequested(false);
+    stopAfterCurrentRef.current = false;
     setAutoRetry(null);
     setAutoDraftDone("");
     setPending("");
@@ -355,12 +473,24 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
         setContinuityTick((t) => t + 1);
         refreshSidebar();
         loadTaskState();
+        if (stopAfterCurrentRef.current) {
+          setLogs((l) => [
+            ...l,
+            { role: "系统", content: "已按「延迟苏醒」在本章完成后停止" },
+          ]);
+          break;
+        }
       }
     } catch (err) {
       toast.error(String(err));
       setAutoRetry({ kind: "targets", ids: [...ids] });
     } finally {
       setAutoRunning(false);
+      setAutoMode(null);
+      setStopRequested(false);
+      stopAfterCurrentRef.current = false;
+      setBusy(false);
+      setPending("");
     }
   }
 
@@ -368,6 +498,33 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
     const t = text.trim();
     const echo = (msg: string) =>
       setLogs((l) => [...l, { role: "系统", content: `命令回显：${msg}` }]);
+    const newPitch = parsePitchCommand(t);
+    if (newPitch) {
+      echo("修改简介");
+      try {
+        await api.updateNovelMeta(slug, { pitch: newPitch });
+        setLogs((l) => [...l, { role: "系统", content: "已更新简介" }]);
+        toast.success("已更新简介");
+      } catch (err) {
+        toast.error(String(err));
+      }
+      return true;
+    }
+    const newBookTitle = parseBookTitleCommand(t);
+    if (newBookTitle) {
+      echo(`修改书名 -> 《${newBookTitle}》`);
+      try {
+        await api.updateNovelMeta(slug, { title: newBookTitle });
+        setLogs((l) => [
+          ...l,
+          { role: "系统", content: `已将书名改为《${newBookTitle}》` },
+        ]);
+        toast.success(`已将书名改为《${newBookTitle}》`);
+      } catch (err) {
+        toast.error(String(err));
+      }
+      return true;
+    }
     const rename = parseRenameCommand(t);
     if (rename) {
       echo(`修改标题 ${rename.chapterId} -> 《${rename.title}》`);
@@ -407,6 +564,9 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
 
   async function runAutoDraftAll() {
     setAutoRunning(true);
+    setAutoMode("all");
+    setStopRequested(false);
+    stopAfterCurrentRef.current = false;
     setAutoRetry(null);
     setAutoDraftDone("");
     setPending("");
@@ -414,6 +574,13 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
     try {
       let total = 0;
       while (true) {
+        if (stopAfterCurrentRef.current) {
+          setLogs((l) => [
+            ...l,
+            { role: "系统", content: "已按「延迟苏醒」在本章完成后停止" },
+          ]);
+          break;
+        }
         const [chs, dfs] = await Promise.all([
           api.listChapters(slug),
           api.listChapterDrafts(slug),
@@ -457,7 +624,23 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
       setAutoRetry({ kind: "all" });
     } finally {
       setAutoRunning(false);
+      setAutoMode(null);
+      setStopRequested(false);
+      stopAfterCurrentRef.current = false;
+      setBusy(false);
+      setPending("");
     }
+  }
+
+  function requestGracefulStop() {
+    if (!autoRunning) return;
+    stopAfterCurrentRef.current = true;
+    setStopRequested(true);
+    setLogs((l) => [
+      ...l,
+      { role: "系统", content: "已请求「延迟苏醒」：本章写完后停止" },
+    ]);
+    toast.info("本章写完后将停止");
   }
 
   async function runAutoDraft() {
@@ -466,6 +649,9 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
       return;
     }
     setAutoRunning(true);
+    setAutoMode("single");
+    setStopRequested(false);
+    stopAfterCurrentRef.current = false;
     setAutoRetry(null);
     setAutoDraftDone("");
     setPending("");
@@ -497,6 +683,11 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
       setAutoRetry({ kind: "single" });
     } finally {
       setAutoRunning(false);
+      setAutoMode(null);
+      setStopRequested(false);
+      stopAfterCurrentRef.current = false;
+      setBusy(false);
+      setPending("");
     }
   }
 
@@ -508,6 +699,32 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
       failedMessage.chapterOverride,
       false,
     );
+  }
+
+  async function runRestructure() {
+    if (busy || autoRunning || restructuring) return;
+    if (
+      !window.confirm(
+        "结构重编会归档当前章节目录与已写正文（各章存为 v1），并基于大纲重新生成全新目录。是否继续？",
+      )
+    ) {
+      return;
+    }
+    setRestructuring(true);
+    try {
+      const count = await api.regenerateChapterStructure(slug);
+      refreshSidebar();
+      loadTaskState();
+      setLogs((l) => [
+        ...l,
+        { role: "系统", content: `结构重编完成，已生成全新目录共 ${count} 章` },
+      ]);
+      toast.success(`结构重编完成，共 ${count} 章`);
+    } catch (err) {
+      toast.error(String(err));
+    } finally {
+      setRestructuring(false);
+    }
   }
 
   async function retryAuto() {
@@ -543,14 +760,44 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
           <button type="button" onClick={saveEditor} disabled={saving}>
             {saving ? "保存中…" : "保存草稿"}
           </button>
+          <select
+            value={selectedVersion ?? ""}
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              if (val > 0) void loadVersion(val);
+            }}
+            disabled={saving || chapterVersions.length === 0}
+            title="切换当前章节稿本版本"
+          >
+            {chapterVersions.length === 0 ? (
+              <option value="">无版本</option>
+            ) : (
+              chapterVersions.map((v) => (
+                <option key={v.version} value={v.version}>
+                  v{v.version}
+                </option>
+              ))
+            )}
+          </select>
+          <button
+            type="button"
+            className="secondary warn"
+            disabled={saving || !selectedVersion}
+            onClick={() => {
+              if (selectedVersion) void deleteVersion(selectedVersion);
+            }}
+            title="删除当前选中版本"
+          >
+            删除版本
+          </button>
           {(busy || autoRunning) && (
             <button
               type="button"
               className="secondary warn"
               onClick={() => void api.cancelLlmRequest()}
-              title="中断当前 AI 生成任务"
+              title="立即中断当前 AI 生成任务"
             >
-              短暂清醒
+              梦中惊醒
             </button>
           )}
         </div>
@@ -564,10 +811,6 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
   }
 
   const volumeGroups = groupByVolume(chapters);
-  const draftChapterIds = useMemo(
-    () => new Set(draftFiles.map((f) => f.chapter_id)),
-    [draftFiles],
-  );
 
   function chapterHasContent(ch: ChapterEntry) {
     return (
@@ -712,7 +955,7 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
               onClick={runAutoDraft}
               title="对当前选中章节进行一次重写/起草"
             >
-              {autoRunning ? "浅眠中…" : "浅眠"}
+              {autoMode === "single" ? "浅眠中…" : "浅眠"}
             </button>
             <button
               type="button"
@@ -721,16 +964,36 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
               onClick={runAutoDraftAll}
               title="按章节顺序自动连载全部待写章节"
             >
-              梦游
+              {autoMode === "all" || autoMode === "targets" ? "梦游中…" : "梦游"}
             </button>
+            <button
+              type="button"
+              className="secondary warn"
+              disabled={autoRunning || busy || restructuring}
+              onClick={() => void runRestructure()}
+              title="归档当前章节目录与已写正文，基于大纲重新生成全新目录"
+            >
+              {restructuring ? "结构重编中…" : "结构重编"}
+            </button>
+            {autoRunning && (autoMode === "all" || autoMode === "targets") && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={stopRequested}
+                onClick={requestGracefulStop}
+                title="本章写完后停止后续章节"
+              >
+                {stopRequested ? "本章完成后停止…" : "延迟苏醒"}
+              </button>
+            )}
             {(busy || autoRunning) && (
               <button
                 type="button"
                 className="secondary warn"
                 onClick={() => void api.cancelLlmRequest()}
-                title="中断当前 AI 生成任务"
+                title="立即中断当前 AI 生成任务"
               >
-                短暂清醒
+                梦中惊醒
               </button>
             )}
           </div>
@@ -767,13 +1030,13 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
               }
             />
           )}
-          {failedMessage && !busy && !pending && followLatest && (
+          {failedMessage && !busy && !pending && (
             <GuideBrainOverloadRetry
               guideName={guideName}
               onRetry={() => void retryFailedMessage()}
             />
           )}
-          {autoRetry && !autoRunning && !pending && followLatest && (
+          {autoRetry && !autoRunning && !pending && (
             <GuideBrainOverloadRetry
               guideName={guideName}
               onRetry={() => void retryAuto()}
@@ -814,10 +1077,14 @@ export default function DraftingWorkspace({ slug, guide, phase }: Props) {
           <div className="drafting-input-actions">
             <button
               type="submit"
-              disabled={!input.trim() || autoRunning}
-              title="发送这条创作指令给当前角色"
+              disabled={!input.trim()}
+              title={
+                busy || autoRunning
+                  ? "忙碌中，发送会先加入队列，空闲后依次处理"
+                  : "发送这条创作指令给当前角色"
+              }
             >
-              {busy ? "排队喝一杯" : "喝一杯"}
+              {busy || autoRunning ? "排队喝一杯" : "喝一杯"}
             </button>
             {!isReview && (
               <button
